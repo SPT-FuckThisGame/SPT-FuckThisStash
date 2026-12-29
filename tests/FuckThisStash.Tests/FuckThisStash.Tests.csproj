@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>FuckThisStash.Tests</RootNamespace>
+    <SptStandaloneTest>true</SptStandaloneTest>
+    <IsPackable>false</IsPackable>
+    <Nullable>disable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="NUnit" Version="4.3.2" />
+    <PackageReference Include="NUnit3TestAdapter" Version="5.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\FuckThisStash\Planning\*.cs" Link="Planning\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\FuckThisStash\Tiles\*.cs" Link="Tiles\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\FuckThisStash\Rules\CategoryFilter.cs" Link="Rules\CategoryFilter.cs" />
+    <Compile Include="..\..\src\FuckThisStash\Rules\ListedNode.cs" Link="Rules\ListedNode.cs" />
+    <Compile Include="..\..\src\FuckThisStash\Rules\CategoryNode.cs" Link="Rules\CategoryNode.cs" />
+    <Compile Include="..\..\src\FuckThisStash\Rules\CheckState.cs" Link="Rules\CheckState.cs" />
+    <Compile Include="..\..\src\FuckThisStash\Rules\ContainerRule.cs" Link="Rules\ContainerRule.cs" />
+    <Compile Include="..\..\src\FuckThisStash\Rules\RuleEditor.cs" Link="Rules\RuleEditor.cs" />
+    <Content Include="Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
