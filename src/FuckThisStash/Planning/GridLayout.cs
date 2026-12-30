@@ -12,13 +12,14 @@ internal static class GridLayout
     /// then the order is replaced by the densest one.
     /// </summary>
     /// <param name="fixedItems">Items that keep their cells.</param>
+    /// <param name="freeRows">Rows at the top to keep free: <see cref="SortSettings.FreeRows"/> for the stash, 0 for containers.</param>
     /// <returns>A position for every item, or null when they don't fit in any order.</returns>
     internal static Dictionary<ItemSnapshot, Placement> TryArrange(ItemSnapshot container,
-        IReadOnlyCollection<ItemSnapshot> items, IReadOnlyCollection<ItemSnapshot> fixedItems, FilterTable filters, SortSettings settings)
+        IReadOnlyCollection<ItemSnapshot> items, IReadOnlyCollection<ItemSnapshot> fixedItems, FilterTable filters, SortSettings settings, int freeRows)
     {
         var ordered = items.ToArray();
         Array.Sort(ordered, new ItemOrder(settings.Criteria));
-        var freeRows = Math.Min(Math.Max(settings.FreeRows, 0), container.Grids[0].Height / 2);
+        freeRows = Math.Min(Math.Max(freeRows, 0), container.Grids[0].Height / 2);
         var result = TryPlace(container, ordered, fixedItems, filters, settings.Rotate, settings.BottomUp, freeRows);
         if (result == null && freeRows > 0)
         {

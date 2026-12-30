@@ -67,7 +67,7 @@ internal sealed class SortButtons : MonoBehaviour, IPointerClickHandler
             ActionButton.Create(panel, "Unload", Icons.Unload, isUnload: true, StashActions.UnloadAsync, openMenu: null,
                 "Unload: moves the loot found in raid from your pockets, rig, backpack and secure container to managed containers and the stash."),
             ActionButton.Create(panel, "Organize", Icons.Gear, isUnload: false, StashActions.OrganizeAsync, StashMenu.OpenForOrganize,
-                "Organize: sorts the stash and fills all managed containers. Right-click to flatten guns or manage all containers at once.")
+                "Organize: sorts the stash and fills all managed containers. Right-click to flatten guns, unload ammo or manage all containers at once.")
         };
     }
 }

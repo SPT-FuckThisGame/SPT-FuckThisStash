@@ -24,11 +24,12 @@ internal static class StashPlanner
     };
 
     /// <summary>Sorts the direct contents of <paramref name="container"/>.</summary>
+    /// <param name="isStash">Whether the container is the stash itself, the only one with free rows.</param>
     /// <returns>The items to move, or null when they don't fit in any order.</returns>
-    internal static IReadOnlyList<KeyValuePair<ItemSnapshot, Placement>> PlanSort(StashSnapshot stash, ItemSnapshot container, SortSettings settings)
+    internal static IReadOnlyList<KeyValuePair<ItemSnapshot, Placement>> PlanSort(StashSnapshot stash, ItemSnapshot container, SortSettings settings, bool isStash)
     {
         var isMovable = container.Children.ToLookup(item => item.CanMove);
-        var arranged = GridLayout.TryArrange(container, isMovable[true].ToArray(), isMovable[false].ToArray(), stash.Filters, settings);
+        var arranged = GridLayout.TryArrange(container, isMovable[true].ToArray(), isMovable[false].ToArray(), stash.Filters, settings, isStash ? settings.FreeRows : 0);
         return arranged?.Where(pair => !pair.Value.Equals(pair.Key.Position)).ToArray();
     }
 
@@ -59,6 +60,7 @@ internal static class StashPlanner
         }
 
         if (best == null) return null;
+        SortUnchangedContainers(stash, containers, settings, best);
         return new StashPlan
         {
             Moves = CollectMoves(stash, best),
@@ -174,22 +176,43 @@ internal static class StashPlanner
     private static bool TryLayOutStash(StashSnapshot stash, IReadOnlyCollection<ItemSnapshot> loose, SortSettings settings, Placement[] result)
     {
         var fixedItems = stash.Root.Children.Where(item => !item.CanMove).ToArray();
-        var arranged = GridLayout.TryArrange(stash.Root, loose, fixedItems, stash.Filters, settings);
+        var arranged = GridLayout.TryArrange(stash.Root, loose, fixedItems, stash.Filters, settings, settings.FreeRows);
         if (arranged == null) return false;
         foreach (var pair in arranged) result[pair.Key.Index] = pair.Value;
         return true;
     }
 
-    /// <summary>Sorts a container whose contents changed; others keep their layout.</summary>
+    /// <summary>Sorts a container whose contents changed. <see cref="SortUnchangedContainers"/> does the others once the plan is chosen.</summary>
     private static void LayOutContainer(StashSnapshot stash, Assignment assignment, ContainerState state, SortSettings settings, Placement[] result)
     {
         if (state.Items.Count + state.Fixed.Count == state.Container.Children.Count &&
             state.Items.All(item => item.Position.Container == state.Container)) return;
 
-        var arranged = GridLayout.TryArrange(state.Container, state.Items, state.Fixed, stash.Filters, settings);
+        var arranged = GridLayout.TryArrange(state.Container, state.Items, state.Fixed, stash.Filters, settings, freeRows: 0);
         foreach (var item in state.Items)
         {
             result[item.Index] = arranged != null ? arranged[item] : assignment.PlacementOf(item);
+        }
+    }
+
+    /// <summary>Sorts the managed containers that neither lose nor get an item. Where the order doesn't fit, everything stays in place.</summary>
+    private static void SortUnchangedContainers(StashSnapshot stash, HashSet<ItemSnapshot> containers, SortSettings settings, Placement[] result)
+    {
+        var unchanged = new HashSet<ItemSnapshot>(containers);
+        foreach (var item in stash.Items)
+        {
+            var target = result[item.Index].Container;
+            if (target == item.Position.Container) continue;
+            unchanged.Remove(item.Position.Container);
+            unchanged.Remove(target);
+        }
+
+        foreach (var container in unchanged)
+        {
+            var isMovable = container.Children.ToLookup(item => item.CanMove);
+            var arranged = GridLayout.TryArrange(container, isMovable[true].ToArray(), isMovable[false].ToArray(), stash.Filters, settings, freeRows: 0);
+            if (arranged == null) continue;
+            foreach (var pair in arranged) result[pair.Key.Index] = pair.Value;
         }
     }
 

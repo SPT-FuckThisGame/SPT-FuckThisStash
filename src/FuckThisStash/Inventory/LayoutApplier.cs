@@ -38,9 +38,10 @@ internal static class LayoutApplier
     }
 
     /// <summary>Sends the simulated moves to the server and applies them locally.</summary>
+    /// <remarks>The caller goes on after the game's own code around the callback has finished, see <see cref="Transactions"/>.</remarks>
     internal static Task<IResult> ApplyAsync(InventoryController controller, IReadOnlyList<PlannedMove> moves)
     {
-        var completion = new TaskCompletionSource<IResult>();
+        var completion = new TaskCompletionSource<IResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         controller.Execute(new BatchMoveOperation(controller, moves), result => completion.SetResult(result));
         return completion.Task;
     }

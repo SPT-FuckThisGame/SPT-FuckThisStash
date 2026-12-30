@@ -110,10 +110,10 @@ internal sealed class BatchMoveOperation : AbstractOperation
         return parent.GetAllParentItems().LastOrDefault() ?? parent;
     }
 
-    /// <summary>The game does the same after every change to the parts of a gun.</summary>
+    /// <summary>The game does the same after every change to the parts of a gun and the rounds in it.</summary>
     private static void MarkGunAsChanged(ItemAddress address)
     {
-        if (address is not SlotItemAddress) return;
+        if (address is GridItemAddress) return;
         var holder = address.Container.ParentItem;
         var gun = holder as Weapon ?? holder.GetAllParentItems(onlyMerged: true).OfType<Weapon>().FirstOrDefault();
         if (gun != null) ItemManipulator.ChangeVersion(gun, simulate: false);

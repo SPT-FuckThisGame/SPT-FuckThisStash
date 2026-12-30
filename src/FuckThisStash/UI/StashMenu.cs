@@ -40,6 +40,7 @@ internal sealed class StashMenu : BaseEmptyContextInteractions
         var containers = stash.GetAllItems().Where(item => item != stash && Containers.HasGrids(item)).ToArray();
         var menu = new StashMenu(context);
         menu.Add("Flatten", "Flatten guns", () => ConfirmFlatten(controller));
+        menu.Add("UnloadAmmo", "Unload ammo", () => ConfirmUnloadAmmo(controller));
         var unmanaged = containers.Where(item => rules.FindEnabled(item.Id) == null).ToArray();
         AddManageAll("ManageCases", "cases", unmanaged.Where(item => !IsWearable(item)).ToArray());
         AddManageAll("ManagePacks", "backpacks and rigs", unmanaged.Where(IsWearable).ToArray());
@@ -76,6 +77,24 @@ internal sealed class StashMenu : BaseEmptyContextInteractions
     }
 
     private void Show(Vector2 position) => ItemUiContext.Instance.ContextMenu.Show<EEmptyEnum>(position, this, null, (Item)null);
+
+    private static void ConfirmUnloadAmmo(InventoryController controller)
+    {
+        var loaded = StashActions.FindLoadedAmmo(controller);
+        if (loaded.Rounds == 0)
+        {
+            NotificationManager.DisplayMessageNotification("Nothing in the stash is loaded.");
+            return;
+        }
+
+        var magazines = loaded.Holders.Count(holder => holder is Magazine);
+        var packs = loaded.Holders.Count(holder => holder is AmmoBox);
+        var sources = $"Magazines: {magazines}. Guns with a round in the chamber: {loaded.Holders.Count - magazines - packs}.";
+        if (packs > 0) sources += $" Ammo packs: {packs}, which are thrown away once empty.";
+        ItemUiContext.Instance.ShowMessageWindow(
+            $"Unload {loaded.Rounds} rounds? {sources} Stacks are merged and the stash is organized afterwards. The rounds can't be put back with Undo. Pinned and locked items stay loaded.",
+            () => StashActions.UnloadAmmoAsync(controller), () => { });
+    }
 
     private static bool IsWearable(Item item) => item is Backpack or Vest;
 

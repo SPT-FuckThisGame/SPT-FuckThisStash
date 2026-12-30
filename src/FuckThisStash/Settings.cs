@@ -15,8 +15,9 @@ internal static class Settings
     private const string GeneralCategory = "1. General";
     private const string SortCategory = "2. Sort order";
     private const string UnloadCategory = "3. Unload";
-    private const string MarkerCategory = "4. Marker";
-    private const string CapacityCategory = "5. Free space";
+    private const string UnloadAmmoCategory = "4. Unload ammo";
+    private const string MarkerCategory = "5. Marker";
+    private const string CapacityCategory = "6. Free space";
     private const string DebugCategory = "9. Debug";
 
     private static readonly SortOption[] DefaultCriteria =
@@ -34,6 +35,7 @@ internal static class Settings
     internal static ConfigEntry<bool> UnloadSecureContainer;
     internal static ConfigEntry<bool> OrganizeAfterUnload;
     internal static ConfigEntry<KeyboardShortcut> UnloadHotkey;
+    internal static ConfigEntry<bool> UnloadAmmoPacks;
     internal static ConfigEntry<bool> Rotate;
     internal static ConfigEntry<bool> BottomUp;
     internal static ConfigEntry<int> FreeRows;
@@ -73,7 +75,7 @@ internal static class Settings
         Rotate = config.Bind("Sorting", "Rotate", true,
             Describe(SortCategory, "Rotate items", 50, "Rotate an item when it then fits further up. When off, items are only rotated if they fit nowhere otherwise."));
         FreeRows = config.Bind("Sorting", "FreeRows", 0,
-            Describe(SortCategory, "Free rows at the top", 40, "Rows of the stash that stay empty. They are used when the items don't fit otherwise.",
+            Describe(SortCategory, "Free rows at the top", 40, "Rows of the stash that stay empty. They are used when the items don't fit otherwise. Containers don't have free rows.",
                 new AcceptableValueRange<int>(0, 10)));
         BottomUp = config.Bind("Sorting", "BottomUp", false,
             Describe(SortCategory, "Sort from the bottom up", 30, "Fill containers from the last row instead of the first."));
@@ -88,6 +90,9 @@ internal static class Settings
             Describe(UnloadCategory, "Organize afterwards", 80, "Run Organize after unloading. Items that didn't fit before are then tried again."));
         UnloadHotkey = config.Bind("Unload", "Hotkey", KeyboardShortcut.Empty,
             Describe(UnloadCategory, "Unload hotkey", 70, "Works while the stash is shown. Unbound by default."));
+
+        UnloadAmmoPacks = config.Bind("UnloadAmmo", "Packs", false,
+            Describe(UnloadAmmoCategory, "Include ammo packs", 100, "Unload ammo also empties ammo packs and throws the empty packs away. When off, only magazines and chambers are emptied."));
 
         ShowMarker = config.Bind("Marker", "Show", true,
             Describe(MarkerCategory, "Show cogwheel", 100, "Show a cogwheel on managed containers, colored by priority."));

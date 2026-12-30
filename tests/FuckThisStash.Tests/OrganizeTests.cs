@@ -75,6 +75,27 @@ internal sealed class OrganizeTests
         Assert.That(plan.Final(stored), Is.EqualTo(stored.Position));
     }
 
+    [TestCase(false, TestName = "Container that nothing is added to is sorted")]
+    [TestCase(true, TestName = "Container that gets an item is sorted")]
+    public void ManagedContainer_IsSortedFromTheFirstRow(bool addsItem)
+    {
+        var builder = new StashBuilder(10, 10);
+        var box = builder.Container("box", 2, 2, 4, 4, builder.Root, 0, 1, StashBuilder.Managed());
+        var stored = builder.Item("bolt", 1, 1, box, 2, 3);
+        var pinned = builder.Item("bolt", 1, 1, box, 3, 3, pin: PinState.Pinned);
+        if (addsItem) builder.Item("nut", 1, 1, builder.Root, 5, 5);
+        var stash = builder.Build();
+        var settings = new SortSettings { FreeRows = 1 };
+
+        var plan = PlanAssert.Organize(stash, settings);
+
+        Assert.That(plan.Final(stored), Is.EqualTo(new Placement(box, 0, 0, 0, false)));
+        Assert.That(plan.Final(pinned), Is.EqualTo(pinned.Position));
+        Assert.That(plan.Final(box).Y, Is.EqualTo(1));
+        PlanAssert.Apply(plan);
+        Assert.That(PlanAssert.Organize(stash, settings).Moves, Is.Empty);
+    }
+
     [Test]
     public void ManagedContainerInsideUnmanagedOne_IsStillFilled()
     {
@@ -481,9 +502,9 @@ internal sealed class OrganizeTests
         var builder = new StashBuilder(10, 10);
         var outer = builder.Container("case", 4, 4, 8, 8, builder.Root, 0, 0, StashBuilder.Managed(ContainerPriority.High, nested: NestedContainers.Allow));
         builder.Container("pack", 4, 5, 2, 2, outer, 0, 0, StashBuilder.Managed(), backpack: true);
-        builder.Item("bolt", 1, 1, outer, 6, 6);
+        var bolt = builder.Item("bolt", 1, 1, outer, 6, 6);
 
-        Assert.That(PlanAssert.Organize(builder.Build()).Moves, Is.Empty);
+        Assert.That(PlanAssert.Organize(builder.Build()).Final(bolt).Container, Is.EqualTo(outer));
     }
 
     [Test]
