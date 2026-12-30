@@ -28,6 +28,5 @@ FuckThisStash.Inventory.TraderValues.ValueOf | Trader.GetUserItemPrice [RuntimeI
 FuckThisStash.Inventory.UndoRecord.<WearAsync>d__15.MoveNext | ItemManipulator.Move [RuntimeInvoke] | runs once per undone piece of worn equipment
 FuckThisStash.Inventory.UndoRecord.<WearAsync>d__15.MoveNext | OperationResult`1.op_Implicit [RuntimeInvoke] | runs once per undone piece of worn equipment
 FuckThisStash.Rules.CategoryTree.CreateItem | MongoID.op_Implicit [RuntimeInvoke] | runs once per item type when the rule window opens
-FuckThisStash.UI.RuleWindow.<SaveForType>b__41_0 | Item.get_TemplateId [RuntimeInvoke] | runs after a click on "Save for all containers of this type"
 FuckThisStash.Inventory.BatchMoveOperation..ctor | box UInt16 | runs once per request, for the text of the operation id
 FuckThisStash.Planning.Assignment.CompareStates | box ContainerPriority | runs on the worker thread that plans Organize or Unload

@@ -72,10 +72,13 @@ What stays loaded:
 | Setting | What it does |
 |---|---|
 | Managed by Organize | Switches the container on or off. The rules are kept. |
+| Manage when locked | Off by default: a locked container is left alone. Turn it on to have its contents sorted, filled and unloaded as well, while the container itself stays where it is. |
 | Priority | When several containers take an item, the one with the higher priority gets it. At the same priority, cases made for special items, such as an ammo case, come first, then containers whose rules allow only a few kinds of items, then containers inside other containers, then larger ones before smaller ones. Of several equal containers, the fullest one is filled up first. |
 | Found in raid | Take any items, only found-in-raid ones, or only others. |
 | Containers inside this one | **Keep**: containers inside stay, none are added. **Allow**: containers are treated like other items. **Deny**: containers inside are moved out. |
 | Items and categories | Tick what may go in. A category also covers items that mods add to it later. While you search, a click on a category only changes the matches listed below it. |
+
+**Streamer item case:** once managed, it collects what the quest Collector asks for, exactly one of each item and found in raid only. It gets them before all other containers, whatever the priorities; other copies are moved out. Copies in containers you don't manage are not used. The case is too small for everything on SPT 5.0, so items the quest no longer asks for start unticked. If you already manage the case, untick them yourself. When room runs out, large items stay outside.
 
 When you change a rule, the next Organize also moves items that are already stored. Items that match no rule go to the stash. If there is no room for them, they stay where they are and the cogwheel shows an exclamation mark.
 
@@ -87,7 +90,7 @@ The number next to an item is how many you have in your stash.
 
 Every container you own shows how full it is, such as `21/84`, in the stash as well as in raid. The number includes containers inside it and runs from green (empty) to red (full).
 
-By default it sits in the top left corner of the tile and moves out of the way of names, tags and icons. In the settings you can move it to the top right or under the cogwheel, show the available cells instead of the used ones, or turn it off.
+By default it sits in the top left corner of the tile and moves out of the way of names, tags and icons. In the settings you can move it to the top right or under the cogwheel, show the available cells instead of the used ones, or turn it off: everywhere, only on your character and in raid, or only on the flea market.
 
 These are free cells, not a promise that an item fits: the free cells may be scattered, and containers don't take everything.
 
@@ -96,7 +99,7 @@ With [SPT-FreeSpace](https://github.com/rootdarkarchon/SPT-FreeSpace) installed,
 ## Pinned and locked items
 
 - **Pinned** items keep their exact place. A pinned container is still filled if it is managed.
-- **Locked** items are not touched, and neither is anything inside them.
+- **Locked** items are not touched, and neither is anything inside them. If you turn on **Manage when locked** in the rules of a container, it is treated like a pinned one instead. Inside another locked container it still isn't touched.
 
 ## Sort order
 

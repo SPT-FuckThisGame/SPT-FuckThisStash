@@ -306,6 +306,38 @@ internal sealed class OrganizeTests
     }
 
     [Test]
+    public void ContainerManagedWhenLocked_KeepsItsPlaceButIsFilledAndSorted()
+    {
+        var builder = new StashBuilder(10, 10);
+        var box = builder.Container("box", 2, 2, 4, 4, builder.Root, 7, 7, StashBuilder.Managed(whenLocked: true, denied: builder.Template("nut")), PinState.Locked);
+        var stored = builder.Item("bolt", 1, 1, box, 3, 3);
+        var nut = builder.Item("nut", 1, 1, box, 2, 2);
+        var loose = builder.Item("bolt", 1, 1, builder.Root, 5, 5);
+
+        var plan = PlanAssert.Organize(builder.Build());
+
+        Assert.That(plan.Final(box), Is.EqualTo(box.Position));
+        Assert.That(plan.Final(loose).Container, Is.EqualTo(box));
+        Assert.That(plan.Final(nut).Container, Is.EqualTo(builder.Root));
+        Assert.That(plan.Final(stored), Is.Not.EqualTo(stored.Position));
+    }
+
+    [Test]
+    public void ContainerManagedWhenLocked_IsNotTouchedInsideALockedOne()
+    {
+        var builder = new StashBuilder(10, 10);
+        var outer = builder.Container("box", 2, 2, 4, 4, builder.Root, 7, 7, StashBuilder.Managed(), PinState.Locked);
+        var inner = builder.Container("wallet", 1, 1, 2, 2, outer, 0, 0, StashBuilder.Managed(whenLocked: true), PinState.Locked);
+        var stored = builder.Item("bolt", 1, 1, inner, 1, 1);
+        var loose = builder.Item("bolt", 1, 1, builder.Root, 5, 5);
+
+        var plan = PlanAssert.Organize(builder.Build());
+
+        Assert.That(plan.Final(loose).Container, Is.EqualTo(builder.Root));
+        Assert.That(plan.Final(stored), Is.EqualTo(stored.Position));
+    }
+
+    [Test]
     public void FoldedContainer_IsNotFilled()
     {
         var builder = new StashBuilder(10, 10);

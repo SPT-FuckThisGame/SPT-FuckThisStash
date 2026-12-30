@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using EFT.InventoryLogic;
 using FuckThisStash.Planning;
+using FuckThisStash.Rules;
 
 namespace FuckThisStash.Inventory;
 
@@ -35,9 +36,9 @@ internal static class GunFlattener
     }
 
     /// <summary>Whether the gun may be touched and taking parts off would make it lower.</summary>
-    internal static bool CanFlatten(Weapon gun)
+    internal static bool CanFlatten(Weapon gun, RuleStore rules)
     {
-        if (gun.PinLockState != EItemPinLockState.Free || gun.GetAllParentItems().Any(parent => parent.PinLockState == EItemPinLockState.Locked)) return false;
+        if (gun.PinLockState != EItemPinLockState.Free || gun.GetAllParentItems().Any(parent => Containers.IsContentLocked(parent, rules))) return false;
         return Read(gun, new Dictionary<string, Item>()) is { } tree && FlattenOptions.Find(tree).Count > 0;
     }
 

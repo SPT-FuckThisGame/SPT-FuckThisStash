@@ -74,6 +74,7 @@ The context menu entry on a container reads "Manage container", or "Managed: Hig
 | Setting | Values | Default |
 |---|---|---|
 | Managed by Organize | Yes / No | No; opening the modal preselects Yes |
+| Manage when locked | Yes / No | No |
 | Priority | High / Medium / Low | Medium |
 | FIR | Any / Only FIR / Only non-FIR | Any |
 | Containers inside this one | Keep / Allow / Deny | Keep |
@@ -100,6 +101,17 @@ Keep fixes the parent, not the cell: a kept container can shift inside the grid.
 
 Settings apply to a container's direct contents. A nested container follows its own settings.
 
+**Streamer item case**
+
+The quest Collector asks for one of each item in this case, all found in raid (**CONFIRMED** in the quest data of SPT 4.1.6 and 5.0). A managed streamer case therefore holds a set:
+
+- One of each allowed item, FIR only. The FIR setting and "Containers inside this one" don't apply, because three of the items are containers themselves.
+- It gets its items before all other containers, also from containers with a higher priority or that keep the containers inside them. Items already inside stay before other copies.
+- Surplus and non-FIR copies count as items that break a rule. Pinned and locked ones stay.
+- With several cases, the first one is completed first.
+- **TESTED** in the 4.1 Editor: a case with 6 non-FIR items and 6 duplicates, the other items loose or in a case of high priority. It ended up with all 39 items, a second run moved nothing, and client and saved profile agreed.
+- The 39 items on 4.1 take 75 of 77 cells. On 5.0, Collector asks for 44 items that need 95 cells, but the case has 88. Missing items are added from the smallest up, which leaves only one out. Six more items fit into the case that the quest no longer asks for; the rules of a new streamer case start with those unticked.
+
 ### Marker
 
 Managed containers show a cogwheel in the center of their tile, wherever the tile appears in the player's own inventory.
@@ -119,7 +131,7 @@ The same cogwheel is used for the context menu entry.
 The number SPT-FreeSpace shows, taken over into this mod. FreeSpace stays a separate mod for those who only want the number.
 
 - Used or available cells and the total, over the container and everything nested in it. Folded containers take cells but offer none. By default the cells nested containers take count as used; otherwise they are left out of the total.
-- On containers of the player only, in and out of raid.
+- On containers of the player only, in and out of raid. Two settings (both on) turn it off on the character, which covers raids, and on the flea market. Offers there are included: the game shows them as if the player owned them.
 - Position: top left (default), top right, or under the cogwheel. In a corner it moves down to stay clear of names, tags and icons, and is hidden when there is no room. Under the cogwheel it keeps its place, on containers without a cogwheel too, and gets a dark plate because it lies on the item's picture.
 - Colored by fullness (on).
 - Counted only when something inside changes: the game invokes `Item.ChildrenChanged` on all containers around a changed item, also for folding. The position is checked every 0.25 s, because other mods change tiles without notice.
@@ -132,6 +144,9 @@ The number SPT-FreeSpace shows, taken over into this mod. FreeSpace stays a sepa
 |---|---|
 | Pinned | Keeps its exact position. If it is a managed container, its contents are still sorted. |
 | Locked | Never touched, including its contents. |
+| Locked, container with "Manage when locked" | Like pinned: keeps its exact position, its contents are managed. Applies to every action. Inside a locked container without the setting it is not touched. |
+
+The game itself allows changes inside a locked container. Its checks (`ItemManipulator.CanModifyItem`, `CanTransferTo`) only look at parents that merge with their children, such as a gun with its parts, and stop at the first grid. **CONFIRMED** on 4.1. **TESTED** in the 4.1 Editor: 32 moves and merges into a locked case; client and saved profile agreed.
 
 ## Organize
 
@@ -139,7 +154,7 @@ The number SPT-FreeSpace shows, taken over into this mod. FreeSpace stays a sepa
 
 Plans are compared in this order. A later point only decides when all earlier ones are equal.
 
-1. Fewest cells of items that break a rule of the container they are in.
+1. Fewest cells of items that break a rule of the container they are in. Then most different items in the [streamer case](#container-settings).
 2. Fewest loose cells in the stash.
 3. Fewest bulky items (larger than 1×1) left loose.
 4. Best match with priorities: an item goes to the highest-priority container that takes it, unless using a lower one lets something else fit.
@@ -305,6 +320,7 @@ Rules are keyed by the player's item ids, so the marker can't appear on trader, 
   "containers": {
     "<item id>": {
       "enabled": true,
+      "manageWhenLocked": false,
       "priority": "High",
       "fir": "OnlyFir",
       "containers": "Keep",
@@ -322,7 +338,7 @@ Rules are keyed by the player's item ids, so the marker can't appear on trader, 
 - Merge stacks, fold weapons, fold empty packs (all on).
 - Unload ammo includes ammo packs (off).
 - Marker visibility and opacity.
-- Free space counter: visibility, position, first number, color, nested containers.
+- Free space counter: visibility, also on the character and on the flea market, position, first number, color, nested containers.
 - Sort trader stock (off). StashManagementHelper has this option, so dropping it would be a regression.
 - Debug logging (off).
 

@@ -24,6 +24,20 @@ internal sealed class RuleWindow : UIInputNode
     private const float LeftWidth = 340f;
     private const float RowGap = 62f;
 
+    /// <summary>
+    /// What the streamer case still takes on SPT 5.0 although Collector no longer asks for it: Golden rooster figurine, Old firesteel, Armband (Evasion), Can of sprats, Jar of DevilDog mayo, Kotton beanie. The case
+    /// is too small for everything, so these start unticked.
+    /// </summary>
+    private static readonly string[] RetiredCollectorItems =
+    {
+        "5bc9bc53d4351e00367fbcee",
+        "5bc9c377d4351e3bac12251b",
+        "60b0f988c4449e4cb624c1da",
+        "5bc9c29cd4351e003562b8a3",
+        "5bc9b156d4351e00367fbce9",
+        "5bd073c986f7747f627e796c"
+    };
+
     private static RuleWindow _instance;
     private static ContainerRule _clipboard;
 
@@ -37,6 +51,7 @@ internal sealed class RuleWindow : UIInputNode
     private TextButton _ownedOnlyButton;
     private TextButton _pasteButton;
     private ChoiceRow<bool> _enabled;
+    private ChoiceRow<bool> _whenLocked;
     private ChoiceRow<ContainerPriority> _priority;
     private ChoiceRow<FirFilter> _fir;
     private ChoiceRow<NestedContainers> _nested;
@@ -118,6 +133,8 @@ internal sealed class RuleWindow : UIInputNode
     {
         var y = 54f;
         _enabled = AddChoice(parent, ref y, "Managed by Organize", new[] { (false, "No"), (true, "Yes") }, value => _editor.Rule.Enabled = value);
+        _whenLocked = AddChoice(parent, ref y, "Manage when locked, like a pinned one", new[] { (false, "No"), (true, "Yes") },
+            value => _editor.Rule.ManageWhenLocked = value);
         _priority = AddChoice(parent, ref y, "Priority: who gets an item that several accept",
             new[] { (ContainerPriority.Low, "Low"), (ContainerPriority.Medium, "Medium"), (ContainerPriority.High, "High") },
             value => _editor.Rule.Priority = value);
@@ -131,7 +148,7 @@ internal sealed class RuleWindow : UIInputNode
         help.enableWordWrapping = true;
         y += 78f;
 
-        _summary = UiFactory.AddLabel(UiFactory.CreateRect("Summary", parent, Margin, y, LeftWidth, 90), "", 14f, Palette.Text, TextAlignmentOptions.TopLeft);
+        _summary = UiFactory.AddLabel(UiFactory.CreateRect("Summary", parent, Margin, y, LeftWidth, 140), "", 14f, Palette.Text, TextAlignmentOptions.TopLeft);
         _summary.enableWordWrapping = true;
 
         const float half = (LeftWidth - 6) / 2;
@@ -180,7 +197,7 @@ internal sealed class RuleWindow : UIInputNode
         _container = container;
         _stash = controller.Inventory.Stash;
         _store = RuleStore.For(controller.Profile.ProfileId);
-        var rule = _store.Find(container.Id)?.Clone() ?? new ContainerRule();
+        var rule = _store.Find(container.Id)?.Clone() ?? CreateRule(container);
         // Opening the window for an unmanaged container is a request to manage it.
         rule.Enabled = true;
         var owned = controller.Inventory.Stash.GetAllItems().GroupBy(item => item.StringTemplateId).ToDictionary(group => group.Key, group => group.Count());
@@ -198,12 +215,22 @@ internal sealed class RuleWindow : UIInputNode
         ShowRule();
     }
 
+    private static ContainerRule CreateRule(CompoundItem container)
+    {
+        var rule = new ContainerRule();
+        if (!Containers.HoldsOneOfEach(container)) return rule;
+        foreach (var id in RetiredCollectorItems) rule.Items[id] = false;
+        return rule;
+    }
+
     private void ShowRule()
     {
         var rule = _editor.Rule;
         _enabled.Show(rule.Enabled);
+        _whenLocked.Show(rule.ManageWhenLocked);
         _priority.Show(rule.Priority);
-        _fir.Show(rule.Fir);
+        // The streamer case always takes found-in-raid items only.
+        _fir.Show(Containers.HoldsOneOfEach(_container) ? FirFilter.OnlyFir : rule.Fir);
         _nested.Show(rule.Containers);
         _pasteButton.SetInteractable(_clipboard != null);
         _categories.Refresh();
@@ -215,6 +242,8 @@ internal sealed class RuleWindow : UIInputNode
         var total = 0;
         var used = 0;
         var mismatches = 0;
+        var isSet = Containers.HoldsOneOfEach(_container);
+        var present = new HashSet<string>();
         foreach (var grid in _container.Grids)
         {
             total += grid.GridWidth * grid.GridHeight;
@@ -222,19 +251,20 @@ internal sealed class RuleWindow : UIInputNode
             {
                 var size = item.CalculateCellSize();
                 used += size.X * size.Y;
-                if (!Fits(rule, item)) mismatches++;
+                if (!Fits(rule, item, isSet) || (isSet && !present.Add(item.StringTemplateId))) mismatches++;
             }
         }
 
-        _summary.text = $"{used} of {total} cells used." + (rule.Enabled && mismatches > 0
+        _summary.text = $"{used} of {total} cells used." + (isSet ? "\nTakes exactly one of each item for the quest Collector, found in raid only, before all other containers." : "") + (rule.Enabled && mismatches > 0
             ? $"\n<color=#{ColorUtility.ToHtmlStringRGB(Palette.Warning)}>{mismatches} items inside don't match these rules. Organize moves them elsewhere if there is room.</color>"
             : "");
     }
 
-    private static bool Fits(ContainerRule rule, Item item)
+    private static bool Fits(ContainerRule rule, Item item, bool isSet)
     {
-        if (Containers.HasGrids(item) && rule.Containers != NestedContainers.Allow) return rule.Containers == NestedContainers.Keep;
-        if (rule.Fir == FirFilter.OnlyFir && !item.SpawnedInSession || rule.Fir == FirFilter.OnlyNonFir && item.SpawnedInSession) return false;
+        if (!isSet && Containers.HasGrids(item) && rule.Containers != NestedContainers.Allow) return rule.Containers == NestedContainers.Keep;
+        var fir = isSet ? FirFilter.OnlyFir : rule.Fir;
+        if (fir == FirFilter.OnlyFir && !item.SpawnedInSession || fir == FirFilter.OnlyNonFir && item.SpawnedInSession) return false;
         return rule.Allows(item.StringTemplateId, ItemCategories.PathOf(item.StringTemplateId));
     }
 
@@ -264,7 +294,7 @@ internal sealed class RuleWindow : UIInputNode
 
     private void SaveForType()
     {
-        _store.Set(_stash.GetAllItems().Where(item => item.TemplateId == _container.TemplateId)
+        _store.Set(_stash.GetAllItems().Where(item => item.StringTemplateId == _container.StringTemplateId)
             .Select(item => new KeyValuePair<string, ContainerRule>(item.Id, _editor.Rule.Clone())));
         Close();
     }

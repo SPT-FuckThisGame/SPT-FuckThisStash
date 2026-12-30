@@ -37,18 +37,21 @@ internal sealed class RuleFileTests
     {
         var rule = RuleFile.Parse(FileOfVersion010)["6b2cefd658152f59ccb14520"];
 
-        Assert.That((rule.Enabled, rule.Priority, rule.Fir, rule.Containers, rule.AllowByDefault),
-            Is.EqualTo((true, ContainerPriority.High, FirFilter.OnlyFir, NestedContainers.Allow, false)));
+        Assert.That((rule.Enabled, rule.ManageWhenLocked, rule.Priority, rule.Fir, rule.Containers, rule.AllowByDefault),
+            Is.EqualTo((true, false, ContainerPriority.High, FirFilter.OnlyFir, NestedContainers.Allow, false)));
         Assert.That(rule.Categories, Is.EqualTo(new Dictionary<string, bool> { ["5B47574386f77428ca22b33e"] = true }));
         Assert.That(rule.Items, Is.EqualTo(new Dictionary<string, bool> { ["5449016a4bdc2d6f028b456f"] = false }));
     }
 
     [Test]
-    public void Write_KeepsTheFormatOfVersion010()
+    public void Write_OnlyAddsNewSettingsToTheFormatOfVersion010()
     {
-        var written = RuleFile.Write(RuleFile.Parse(FileOfVersion010));
+        const string enabled = "\"enabled\": true,\n";
+        var current = FileOfVersion010.ReplaceLineEndings("\n").Replace(enabled, enabled + "      \"manageWhenLocked\": true,\n");
 
-        Assert.That(written.ReplaceLineEndings("\n"), Is.EqualTo(FileOfVersion010.ReplaceLineEndings("\n")));
+        var written = RuleFile.Write(RuleFile.Parse(current));
+
+        Assert.That(written.ReplaceLineEndings("\n"), Is.EqualTo(current));
     }
 
     [Test]

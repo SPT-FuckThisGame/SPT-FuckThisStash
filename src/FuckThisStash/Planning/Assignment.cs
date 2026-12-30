@@ -53,6 +53,11 @@ internal sealed class Assignment
         var movableSet = new HashSet<ItemSnapshot>(movable);
         foreach (var state in _order) SeedFixedItems(state, movableSet);
         foreach (var item in movable) SeedMovableItem(item, contents[item.Index], stuck, start);
+        foreach (var state in _order)
+        {
+            if (state.Settings.OneOfEach) SeedSet(state, movable, contents, stuck);
+        }
+
         foreach (var item in movable)
         {
             if (_placements[item.Index].Container == null) _loose.Add(item);
@@ -212,11 +217,56 @@ internal sealed class Assignment
     private void SeedMovableItem(ItemSnapshot item, Placement placement, ISet<ItemSnapshot> stuck, StartingPoint start)
     {
         if (placement.Container == null || !_states.TryGetValue(placement.Container, out var state)) return;
+        if (state.Settings.OneOfEach) return;
         var isKept = item.IsContainer && state.Settings.Nested == NestedContainers.Keep;
         var isAnchored = isKept || stuck.Contains(item);
         if (isAnchored) state.Anchored.Add(item);
         var staysAtStart = start == StartingPoint.CurrentContents || (start == StartingPoint.NestedContainers && item.IsContainer);
         if (isAnchored || (staysAtStart && !state.Settings.IsViolatedBy(item))) Attach(item, placement);
+    }
+
+    /// <summary>
+    /// Gives a container that holds one of each item its items, whatever other containers would like to have. They are
+    /// anchored, because nothing that follows may take them out or add another copy.
+    /// </summary>
+    /// <remarks>Comes after the other containers are seeded: what may enter also depends on where the container itself lies.</remarks>
+    private void SeedSet(ContainerState state, IReadOnlyCollection<ItemSnapshot> movable, Placement[] contents, ISet<ItemSnapshot> stuck)
+    {
+        var present = new HashSet<int>(state.Fixed.Where(item => IsAllowed(state, item)).Select(item => item.Template));
+        foreach (var item in movable)
+        {
+            if (contents[item.Index].Container != state.Container || IsInSet(item)) continue;
+            if (!stuck.Contains(item) && (!IsAllowed(state, item) || !present.Add(item.Template))) continue;
+            state.Anchored.Add(item);
+            Attach(item, contents[item.Index]);
+        }
+
+        // When there is not enough room for all of them, small ones first leaves the fewest out.
+        var missing = movable.Where(item => !stuck.Contains(item) && !IsInSet(item) && IsAllowed(state, item) && !present.Contains(item.Template))
+            .GroupBy(item => item.Template).Select(copies => copies.First()).OrderBy(item => item.Cells).ThenBy(item => item.Index).ToArray();
+        foreach (var item in missing) TryAddToSet(item, state);
+    }
+
+    private void TryAddToSet(ItemSnapshot item, ContainerState state)
+    {
+        var source = _placements[item.Index].Container is { } container ? _states[container] : null;
+        var previous = source != null ? Detach(item) : default;
+        if (TryInsert(item, state) || TryRepackWith(item, state))
+        {
+            source?.Anchored.Remove(item);
+            state.Anchored.Add(item);
+        }
+        else if (source != null)
+        {
+            Attach(item, previous);
+        }
+    }
+
+    /// <summary>Whether another container that holds one of each item has it already.</summary>
+    private bool IsInSet(ItemSnapshot item)
+    {
+        var container = _placements[item.Index].Container;
+        return container != null && _states[container].Settings.OneOfEach;
     }
 
     #endregion
@@ -241,9 +291,10 @@ internal sealed class Assignment
         return placement;
     }
 
-    private bool TryPlace(ItemSnapshot item, ContainerState state)
+    private bool TryPlace(ItemSnapshot item, ContainerState state) => Takes(state, item) && TryInsert(item, state);
+
+    private bool TryInsert(ItemSnapshot item, ContainerState state)
     {
-        if (!Takes(state, item)) return false;
         for (var grid = 0; grid < state.GridCount; grid++)
         {
             if (state.IsFull(grid, item.Cells)) continue;
@@ -256,7 +307,10 @@ internal sealed class Assignment
         return false;
     }
 
-    private bool Takes(ContainerState state, ItemSnapshot item)
+    /// <remarks>A container that holds one of each item got them in <see cref="SeedSet"/> and takes nothing after that.</remarks>
+    private bool Takes(ContainerState state, ItemSnapshot item) => !state.Settings.OneOfEach && IsAllowed(state, item);
+
+    private bool IsAllowed(ContainerState state, ItemSnapshot item)
     {
         return _types.Allows(state.Container, item.Template) && state.Settings.Allows(item);
     }

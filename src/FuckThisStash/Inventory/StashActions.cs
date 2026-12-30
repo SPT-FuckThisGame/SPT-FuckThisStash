@@ -390,7 +390,7 @@ internal static class StashActions
         {
             foreach (var item in grid.Items)
             {
-                if (item.PinLockState == EItemPinLockState.Locked) continue;
+                if (Containers.IsContentLocked(item, rules)) continue;
                 if (isInScope) yield return item;
                 if (!Containers.HasGrids(item)) continue;
                 foreach (var nested in ItemsInScope((CompoundItem)item, rules, rules.FindEnabled(item.Id) != null)) yield return nested;
@@ -420,7 +420,12 @@ internal static class StashActions
         if (rule == null) return null;
         var allowed = new bool[templates.Count];
         for (var i = 0; i < allowed.Length; i++) allowed[i] = rule.Allows(templates[i].StringTemplateId, ItemCategories.PathOf(templates[i].StringTemplateId));
-        return new ContainerSettings { Priority = rule.Priority, Fir = rule.Fir, Nested = rule.Containers, AllowedTemplates = allowed };
+        var isSet = Containers.HoldsOneOfEach(container);
+        return new ContainerSettings
+        {
+            ManageWhenLocked = rule.ManageWhenLocked, OneOfEach = isSet,
+            Priority = rule.Priority, Fir = isSet ? FirFilter.OnlyFir : rule.Fir, Nested = rule.Containers, AllowedTemplates = allowed
+        };
     }
 
     private static async Task<Func<Item, double>> GetValueFunctionAsync(SortSettings settings)

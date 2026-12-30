@@ -24,10 +24,10 @@ internal sealed class StashBuilder
     internal ItemSnapshot Root { get; }
 
     internal static ContainerSettings Managed(ContainerPriority priority = ContainerPriority.Medium, FirFilter fir = FirFilter.Any,
-        NestedContainers nested = NestedContainers.Keep, params int[] denied)
+        NestedContainers nested = NestedContainers.Keep, bool whenLocked = false, bool oneOfEach = false, params int[] denied)
     {
         var allowed = Enumerable.Range(0, 64).Select(template => !denied.Contains(template)).ToArray();
-        return new ContainerSettings { Priority = priority, Fir = fir, Nested = nested, AllowedTemplates = allowed };
+        return new ContainerSettings { ManageWhenLocked = whenLocked, OneOfEach = oneOfEach, Priority = priority, Fir = fir, Nested = nested, AllowedTemplates = allowed };
     }
 
     internal int Template(string name)
@@ -47,12 +47,12 @@ internal sealed class StashBuilder
     }
 
     internal ItemSnapshot Container(string template, int width, int height, int innerWidth, int innerHeight, ItemSnapshot parent, int x, int y,
-        ContainerSettings settings = null, PinState pin = PinState.Free, bool backpack = false, bool folded = false)
+        ContainerSettings settings = null, PinState pin = PinState.Free, bool backpack = false, bool folded = false, bool fir = false)
     {
         return Add(new ItemSnapshot
         {
             Id = $"{template}-{_items.Count:000}", Template = Template(template), TemplateId = template, Width = width, Height = height,
-            Grids = [new GridSnapshot(innerWidth, innerHeight, _filters++)], Settings = settings, Pin = pin, IsBackpack = backpack,
+            Grids = [new GridSnapshot(innerWidth, innerHeight, _filters++)], Settings = settings, Pin = pin, IsFir = fir, IsBackpack = backpack,
             IsFolded = folded, Position = new Placement(parent, 0, x, y, false)
         });
     }

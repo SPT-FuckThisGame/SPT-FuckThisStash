@@ -42,14 +42,15 @@ internal sealed class ItemContextMenuPatch : ModulePatch
     {
         if (itemContext.ViewType != EItemViewType.Inventory || context._itemController is not BackEndInventoryController controller) return;
         if (itemContext.Item is not CompoundItem item || !Containers.IsInside(item, controller.Inventory.Stash)) return;
+        var rules = RuleStore.For(controller.Profile.ProfileId);
         if (item is Weapon gun)
         {
-            if (GunFlattener.CanFlatten(gun)) menu.AddDynamicInteraction(FlattenId, "Flatten", () => StashActions.FlattenAsync(controller, gun), Icons.Flatten);
+            if (GunFlattener.CanFlatten(gun, rules)) menu.AddDynamicInteraction(FlattenId, "Flatten", () => StashActions.FlattenAsync(controller, gun), Icons.Flatten);
             return;
         }
 
         if (!Containers.HasGrids(item)) return;
-        var rule = RuleStore.For(controller.Profile.ProfileId).FindEnabled(item.Id);
+        var rule = rules.FindEnabled(item.Id);
         menu.AddDynamicInteraction(ManageId, rule == null ? "Manage container" : "Managed: " + rule.Priority, () => RuleWindow.Open(controller, item), Icons.Gear);
     }
 }
