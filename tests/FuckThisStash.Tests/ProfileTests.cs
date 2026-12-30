@@ -39,9 +39,10 @@ internal sealed class ProfileTests
     }
 
     [Test]
-    public void OrganizeTwice_MovesNothingTheSecondTime([ValueSource(nameof(Profiles))] string profile)
+    public void OrganizeTwice_MovesNothingTheSecondTime([ValueSource(nameof(Profiles))] string profile, [Values] bool allowNesting)
     {
-        var stash = ProfileFixture.Load(profile, (_, templates) => Everything(templates, NestedContainers.Allow));
+        var nested = allowNesting ? NestedContainers.Allow : NestedContainers.Keep;
+        var stash = ProfileFixture.Load(profile, (_, templates) => Everything(templates, nested));
 
         PlanAssert.Apply(PlanAssert.Organize(stash));
         var second = PlanAssert.Organize(stash);

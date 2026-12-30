@@ -15,7 +15,7 @@ internal static class UnloadPlanner
         // A managed container that is being unloaded itself has no place yet, so nothing can go into it.
         var containers = StashPlanner.FindManagedContainers(stash);
         containers.ExceptWith(stash.Incoming);
-        var assignment = new Assignment(stash, stash.Incoming, containers, new HashSet<ItemSnapshot>(), StartingPoint.Empty,
+        var assignment = new Assignment(stash, stash.Incoming, containers, new ContainerTypes(stash, containers), new HashSet<ItemSnapshot>(), StartingPoint.Empty,
             new Placement[stash.Items.Count], ItemOrder.BulkyFirst);
         assignment.Run();
 

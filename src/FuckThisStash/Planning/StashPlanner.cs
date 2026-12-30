@@ -38,12 +38,13 @@ internal static class StashPlanner
     {
         var containers = FindManagedContainers(stash);
         var movable = FindMovableItems(stash, containers);
-        var before = Score(stash, containers, item => item.Position.Container);
+        var types = new ContainerTypes(stash, containers);
+        var before = Score(stash, containers, types, item => item.Position.Container);
 
         var best = Unassigned(stash, movable, settings);
         var bestScore = before;
         var current = stash.Items.Select(item => item.Position).ToArray();
-        foreach (var (start, fillOrder) in Attempts) TryImprove(Assign(stash, containers, movable, settings, start, current, fillOrder, MaxStuckRounds));
+        foreach (var (start, fillOrder) in Attempts) TryImprove(Assign(stash, containers, types, movable, settings, start, current, fillOrder, MaxStuckRounds));
 
         // Without this, clicking Organize again would find a slightly better plan and move everything once more.
         for (var round = 0; round < MaxPolishRounds && best != null; round++)
@@ -51,7 +52,7 @@ internal static class StashPlanner
             var isBetter = false;
             foreach (var (start, fillOrder) in Attempts)
             {
-                if (start != StartingPoint.Empty) isBetter |= TryImprove(Assign(stash, containers, movable, settings, start, best, fillOrder, 1));
+                if (start != StartingPoint.Empty) isBetter |= TryImprove(Assign(stash, containers, types, movable, settings, start, best, fillOrder, 1));
             }
 
             if (!isBetter) break;
@@ -69,7 +70,7 @@ internal static class StashPlanner
         bool TryImprove(Placement[] candidate)
         {
             if (candidate == null) return false;
-            var score = Score(stash, containers, item => candidate[item.Index].Container);
+            var score = Score(stash, containers, types, item => candidate[item.Index].Container);
             if (best != null && score.CompareTo(bestScore) <= 0) return false;
             best = candidate;
             bestScore = score;
@@ -125,13 +126,13 @@ internal static class StashPlanner
         return TryLayOutStash(stash, loose, settings, result) ? result : null;
     }
 
-    private static Placement[] Assign(StashSnapshot stash, HashSet<ItemSnapshot> containers, List<ItemSnapshot> movable,
+    private static Placement[] Assign(StashSnapshot stash, HashSet<ItemSnapshot> containers, ContainerTypes types, List<ItemSnapshot> movable,
         SortSettings settings, StartingPoint start, Placement[] contents, IComparer<ItemSnapshot> fillOrder, int rounds)
     {
         var stuck = new HashSet<ItemSnapshot>();
         for (var round = 0; round < rounds; round++)
         {
-            var assignment = new Assignment(stash, movable, containers, stuck, start, contents, fillOrder);
+            var assignment = new Assignment(stash, movable, containers, types, stuck, start, contents, fillOrder);
             assignment.Run();
 
             var result = stash.Items.Select(item => item.Position).ToArray();
@@ -196,9 +197,11 @@ internal static class StashPlanner
 
     #region Result
 
-    private static PlanScore Score(StashSnapshot stash, HashSet<ItemSnapshot> containers, Func<ItemSnapshot, ItemSnapshot> containerOf)
+    private static PlanScore Score(StashSnapshot stash, HashSet<ItemSnapshot> containers, ContainerTypes types, Func<ItemSnapshot, ItemSnapshot> containerOf)
     {
-        int violating = 0, loose = 0, bulky = 0, priority = 0;
+        int violating = 0, loose = 0, bulky = 0, priority = 0, special = 0, nested = 0;
+        var storageWeight = 0L;
+        var usedCells = new Dictionary<ItemSnapshot, long>();
         var places = new HashSet<(int Template, ItemSnapshot Container)>();
         foreach (var item in stash.Items)
         {
@@ -211,6 +214,11 @@ internal static class StashPlanner
             else if (containers.Contains(container))
             {
                 priority += item.Cells * (int)container.Settings.Priority;
+                special += item.Cells * types.SpecialtyOf(container);
+                storageWeight += (long)item.Cells * container.StorageCells;
+                usedCells.TryGetValue(container, out var used);
+                usedCells[container] = used + item.Cells;
+                if (containerOf(container) != stash.Root) nested += item.Cells;
                 if (IsViolating(containers, item, container)) violating += item.Cells;
             }
             else
@@ -221,7 +229,7 @@ internal static class StashPlanner
             places.Add((item.Template, container));
         }
 
-        return new PlanScore(violating, loose, bulky, priority, places.Count);
+        return new PlanScore(violating, loose, bulky, priority, special, nested, storageWeight, usedCells.Values.Sum(used => used * used), places.Count);
     }
 
     private static bool IsViolating(HashSet<ItemSnapshot> containers, ItemSnapshot item, ItemSnapshot container)

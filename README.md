@@ -58,7 +58,7 @@ Pinned and locked guns stay as they are, and so do guns in containers you don't 
 | Setting | What it does |
 |---|---|
 | Managed by Organize | Switches the container on or off. The rules are kept. |
-| Priority | When several containers take an item, the one with the higher priority gets it. |
+| Priority | When several containers take an item, the one with the higher priority gets it. At the same priority, cases made for special items, such as an ammo case, come first, then containers whose rules allow only a few kinds of items, then containers inside other containers, then larger ones before smaller ones. Of several equal containers, the fullest one is filled up first. |
 | Found in raid | Take any items, only found-in-raid ones, or only others. |
 | Containers inside this one | **Keep**: containers inside stay, none are added. **Allow**: containers are treated like other items. **Deny**: containers inside are moved out. |
 | Items and categories | Tick what may go in. A category also covers items that mods add to it later. While you search, a click on a category only changes the matches listed below it. |

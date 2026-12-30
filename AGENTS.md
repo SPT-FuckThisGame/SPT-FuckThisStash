@@ -9,6 +9,7 @@ Read `skill://tarkov-modding` before any work in this repo. It holds the shared 
 - The server stores whatever layout it is sent. Every plan has to pass `PlanValidator` and `LayoutApplier.Simulate` before `ApplyAsync`. `PlanValidator` must not share code with the planner.
 - A run must never score worse than the current layout, and a second Organize must move nothing. Both are covered by `ProfileTests`; don't relax them.
 - `BatchEventsPatch` keeps large runs fast: 3,510 moves took 40.5 s without it and 0.37 s with it.
+- The game's `GetRootItem` stops at the first container with a grid. It never leads from an item in a case to the stash.
 - `BatchMoveOperation` may only hold listeners back for moves within the stash. Items that leave the character need every event.
 - Walks up the parents of an item must stop at `OwnerItself`, otherwise they never end.
 - UIFixes replaces `GridSortPanel.Sort`, and HarmonyX runs both prefixes. That is why `SortPatch` targets `ButtonClickHandler`.
@@ -18,7 +19,7 @@ Read `skill://tarkov-modding` before any work in this repo. It holds the shared 
 
 ## Testing in the Editor
 
-Use a disposable profile. `tests/fixtures/LoadPlugin.cs` starts the plugin in the main menu, once per Play session. `MakePacksFoldable.cs` imitates the Foldables mod. The server writes its profile once per minute; wait for that before running `scripts/Compare-StashDump.py`.
+Use a disposable profile. `tests/fixtures/LoadPlugin.cs` starts the plugin in the main menu, once per Play session. `ContainerMoves.cs` moves items into a container, off the character, or organizes everything, and counts the events. `MakePacksFoldable.cs` imitates the Foldables mod. The server writes its profile once per minute; wait for that before running `scripts/Compare-StashDump.py`.
 
 ## Persisted contracts
 

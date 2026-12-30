@@ -26,6 +26,7 @@ internal sealed class RuleWindow : UIInputNode
     private static ContainerRule _clipboard;
 
     private CompoundItem _container;
+    private CompoundItem _stash;
     private RuleStore _store;
     private RuleEditor _editor;
     private TextMeshProUGUI _title;
@@ -166,6 +167,7 @@ internal sealed class RuleWindow : UIInputNode
     private void Show(InventoryController controller, CompoundItem container)
     {
         _container = container;
+        _stash = controller.Inventory.Stash;
         _store = RuleStore.For(controller.Profile.ProfileId);
         var rule = _store.Find(container.Id)?.Clone() ?? new ContainerRule();
         // Opening the window for an unmanaged container is a request to manage it.
@@ -251,8 +253,7 @@ internal sealed class RuleWindow : UIInputNode
 
     private void SaveForType()
     {
-        var root = (CompoundItem)_container.GetRootItem();
-        _store.Set(root.GetAllItems().Where(item => item.TemplateId == _container.TemplateId)
+        _store.Set(_stash.GetAllItems().Where(item => item.TemplateId == _container.TemplateId)
             .Select(item => new KeyValuePair<string, ContainerRule>(item.Id, _editor.Rule.Clone())));
         Close();
     }

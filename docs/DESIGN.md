@@ -142,8 +142,12 @@ Plans are compared in this order. A later point only decides when all earlier on
 2. Fewest loose cells in the stash.
 3. Fewest bulky items (larger than 1×1) left loose.
 4. Best match with priorities: an item goes to the highest-priority container that takes it, unless using a lower one lets something else fit.
-5. Same item types kept together.
-6. Fewest moves.
+5. Most cells stored in containers for special items. First come those whose grids take less than half as many item types as the least picky one, such as an ammo case; then those that only their rules limit that much, or to items by their FIR mark.
+6. Most cells stored in containers that lie inside other containers, which keeps room in the outer ones.
+7. Most cells stored in large containers.
+8. Full and empty containers instead of many partly filled ones.
+9. Same item types kept together.
+10. Fewest moves.
 
 The current layout is always one of the candidates. If no plan beats it, positions inside containers stay as they are.
 
@@ -153,8 +157,8 @@ The current layout is always one of the candidates. If no plan beats it, positio
 2. **Merge** partial stacks. FIR and non-FIR stacks are never merged.
 3. **Fold** weapons and empty packs.
 4. **Pool** the loose stash items and the contents of all managed containers. Stored items get no special treatment.
-5. **Assign.** Within a priority, containers that accept fewer item types are filled first, and FIR-restricted ones before unrestricted ones. Bulky items first, nested containers included; 1×1 items fill the gaps.
-6. **Improve** by swapping items between containers while the plan gets better, within a fixed number of attempts. The result therefore does not depend on the speed of the PC. Stored items then move up to containers with a higher priority as far as those have room.
+5. **Assign.** Within a priority, containers that accept fewer item types, by their rules as well, are filled first, and FIR-restricted ones before unrestricted ones. That only decides where loose items start; step 6 applies the final order. Bulky items first, nested containers included; 1×1 items fill the gaps.
+6. **Improve** by swapping items between containers while the plan gets better, within a fixed number of attempts. The result therefore does not depend on the speed of the PC. Stored items then move to better containers as far as those have room, in the order of points 4 to 8 above. Finally, an item that only few containers take, such as a case, may swap places with items of a better container that is full.
 7. **Lay out** the stash and every changed container by the [sort order](#sort-order). If that does not fit, the densest layout is used.
 8. **Validate, apply, report.**
 
@@ -214,7 +218,7 @@ The game's sort sends one `ApplyInventoryChanges` command. **CONFIRMED** in code
 
 **TESTED:** a result with targets in several containers moves everything in one request, including a container that moves, receives an item and gives one away at the same time. 3,510 moves took 0.37 s; client, saved profile and a restarted client agreed on every item.
 
-The game raises four events per item, and quest and hideout listeners make them expensive: the same 3,510 moves took 40.5 s before the listeners were held back until the last item (`BatchEventsPatch`).
+The game raises four events per item, and quest and hideout listeners make them expensive: the same 3,510 moves took 40.5 s before the listeners were held back until the last item (`BatchEventsPatch`). They may only be held back for items that start and end in the stash. The operation looks up where each item starts before the first move, because a worn backpack can move to the stash together with its contents. **TESTED:** 196 moves from three places into one case took 131 ms and raised one event.
 
 Consequences:
 
