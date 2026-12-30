@@ -158,7 +158,7 @@ The current layout is always one of the candidates. If no plan beats it, positio
 3. **Fold** weapons and empty packs.
 4. **Pool** the loose stash items and the contents of all managed containers. Stored items get no special treatment.
 5. **Assign.** Within a priority, containers that accept fewer item types, by their rules as well, are filled first, and FIR-restricted ones before unrestricted ones. That only decides where loose items start; step 6 applies the final order. Bulky items first, nested containers included; 1×1 items fill the gaps.
-6. **Improve** by swapping items between containers while the plan gets better, within a fixed number of attempts. The result therefore does not depend on the speed of the PC. Stored items then move to better containers as far as those have room, in the order of points 4 to 8 above.
+6. **Improve** by swapping items between containers while the plan gets better, within a fixed number of attempts. The result therefore does not depend on the speed of the PC. Stored items then move to better containers as far as those have room, in the order of points 4 to 8 above. Finally, an item that only few containers take, such as a case, may swap places with items of a better container that is full.
 7. **Lay out** the stash and every changed container by the [sort order](#sort-order). If that does not fit, the densest layout is used.
 8. **Validate, apply, report.**
 

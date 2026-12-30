@@ -383,6 +383,78 @@ internal sealed class OrganizeTests
         Assert.That(PlanAssert.Organize(stash).Moves, Is.Empty);
     }
 
+    /// <summary>Only the full box takes other containers, so one of its bolts has to make room.</summary>
+    [TestCase(1, 1)]
+    [TestCase(2, 3)]
+    public void StoredCase_SwapsPlacesWithItemsOfAFullContainer(int width, int height)
+    {
+        var builder = new StashBuilder(12, 12);
+        var allowing = builder.Container("thicc", 5, 3, 6, 6, builder.Root, 0, 0, StashBuilder.Managed(nested: NestedContainers.Allow));
+        var other = builder.Container("thicc", 5, 3, 6, 6, builder.Root, 5, 0, StashBuilder.Managed());
+        var small = builder.Container("items", 4, 4, 4, 4, builder.Root, 0, 3, StashBuilder.Managed(nested: NestedContainers.Allow));
+        builder.Reject(allowing, "items");
+        builder.Reject(allowing, "thicc");
+        builder.Reject(small, "thicc");
+        for (var i = 0; i < 36; i++) builder.Item($"bolt{i}", 1, 1, allowing, i % 6, i / 6);
+        var tags = builder.Container("tags", width, height, 5, 5, small, 0, 0);
+        var stash = builder.Build();
+
+        var plan = PlanAssert.Organize(stash);
+
+        Assert.That(plan.Final(tags).Container, Is.EqualTo(allowing));
+        Assert.That(plan.ContentsOf(stash, other).Count(), Is.EqualTo(width * height));
+        Assert.That(plan.ContentsOf(stash, small), Is.Empty);
+        PlanAssert.Apply(plan);
+        Assert.That(PlanAssert.Organize(stash).Moves, Is.Empty);
+    }
+
+    /// <summary>
+    /// The backpacks are full as well and come first, and the money case makes hundreds of hopeless swaps look possible.
+    /// They must not use up the attempts that the case for dogtags needs.
+    /// </summary>
+    [Test]
+    public void StoredCase_SwapsPlacesInALargeStash()
+    {
+        var builder = new StashBuilder(10, 30);
+        var allowing = builder.Container("thicc", 5, 3, 14, 14, builder.Root, 0, 0, StashBuilder.Managed(nested: NestedContainers.Allow));
+        var full = builder.Container("thicc", 5, 3, 14, 14, builder.Root, 5, 0, StashBuilder.Managed());
+        var spare = builder.Container("thicc", 5, 3, 14, 14, builder.Root, 0, 3, StashBuilder.Managed());
+        var small = builder.Container("items", 4, 4, 8, 8, builder.Root, 5, 3, StashBuilder.Managed(nested: NestedContainers.Allow));
+        var packs = Enumerable.Range(0, 3).Select(i => builder.Container("pack", 4, 5, 4, 5, allowing, i * 4, 0, StashBuilder.Managed(), backpack: true)).ToArray();
+        var cash = builder.Container("cash", 2, 3, 7, 7, allowing, 12, 0, StashBuilder.Managed(ContainerPriority.High));
+        var bolts = 0;
+        void Fill(ItemSnapshot container, int width, int height, int count)
+        {
+            for (var cell = 0; cell < width * height && count > 0; cell++)
+            {
+                var (x, y) = (cell % width, cell / width);
+                if (container == allowing && (x < 12 && y < 5 || x >= 12 && y < 3)) continue;
+                builder.Item($"bolt{bolts++ % 40}", 1, 1, container, x, y);
+                count--;
+            }
+        }
+
+        Fill(allowing, 14, 14, 196);
+        Fill(full, 14, 14, 196);
+        Fill(spare, 14, 14, 4);
+        foreach (var pack in packs) Fill(pack, 4, 5, 20);
+        var tags = builder.Container("tags", 1, 1, 10, 10, small, 0, 0);
+        for (var i = 0; i < 40; i++) builder.Reject(cash, $"bolt{i}");
+        foreach (var other in new[] { "tags", "thicc", "items", "pack", "cash" }) builder.Reject(cash, other);
+        foreach (var other in new[] { "thicc", "items" }) builder.Reject(allowing, other);
+        foreach (var other in new[] { "thicc", "items" }) builder.Reject(small, other);
+        var stash = builder.Build();
+
+        // Only the attempt that starts with the current contents. The others solve such a small stash without swaps.
+        var containers = StashPlanner.FindManagedContainers(stash);
+        var assignment = new Assignment(stash, stash.Items.ToArray(), containers, new ContainerTypes(stash, containers), new HashSet<ItemSnapshot>(),
+            StartingPoint.CurrentContents, stash.Items.Select(item => item.Position).ToArray(), ItemOrder.BulkyFirst);
+        assignment.Run();
+
+        Assert.That(assignment.PlacementOf(tags).Container, Is.EqualTo(allowing));
+        Assert.That(stash.Items.Count(item => assignment.PlacementOf(item).Container == spare), Is.EqualTo(5));
+    }
+
     [Test]
     public void EqualContainers_AreFilledUpOneAfterTheOther()
     {
