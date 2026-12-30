@@ -2,7 +2,7 @@
   <Project Path="src/FuckThisStash/FuckThisStash.csproj" />
   <Folder Name="/scripts/">
     <File Path="scripts/Build.ps1" />
-    <File Path="scripts/Invoke-Bridge.ps1" />
+    <File Path="scripts/Check.ps1" />
   </Folder>
   <Folder Name="/Solution Items/">
     <File Path="README.md" />
@@ -10,6 +10,7 @@
     <File Path="LICENSE" />
     <File Path="Directory.Build.props" />
     <File Path="Directory.Build.targets" />
+    <File Path="nuget.config" />
     <File Path=".editorconfig" />
     <File Path=".gitignore" />
     <File Path=".gitattributes" />

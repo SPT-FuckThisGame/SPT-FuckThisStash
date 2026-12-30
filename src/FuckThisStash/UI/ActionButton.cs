@@ -18,6 +18,11 @@ internal sealed class ActionButton : MonoBehaviour, IPointerClickHandler
     private Func<InventoryController, Task> _action;
     private Action<InventoryController, Vector2> _openMenu;
 
+    public ActionButton(IntPtr pointer)
+        : base(pointer)
+    {
+    }
+
     internal bool IsUnload { get; private set; }
 
     /// <param name="action">Has to handle and report its own failures.</param>

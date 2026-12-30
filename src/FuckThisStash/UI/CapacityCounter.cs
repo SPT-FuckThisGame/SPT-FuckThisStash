@@ -1,8 +1,10 @@
+using System;
 using System.Collections.Generic;
 using EFT.InventoryLogic;
 using EFT.UI.DragAndDrop;
 using FuckThisStash.Inventory;
 using FuckThisStash.Tiles;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -21,9 +23,13 @@ internal sealed class CapacityCounter : MonoBehaviour
     private const float FontSize = 10f;
     private const float PlatePadding = 3f;
 
-    private static readonly List<Graphic> Graphics = new();
+    /// <summary>The counters on tiles that are shown at the moment.</summary>
+    private static readonly List<CapacityCounter> Active = new();
+    private static readonly Il2CppSystem.Collections.Generic.List<Graphic> Graphics = new();
     private static readonly List<TileRect> Obstacles = new();
-    private static readonly Vector3[] Corners = new Vector3[4];
+
+    /// <summary>An array of the game, because it can't write into a managed one.</summary>
+    private static readonly Il2CppStructArray<Vector3> Corners = new(4);
 
     private GridItemView _view;
     private RectTransform _rect;
@@ -32,14 +38,21 @@ internal sealed class CapacityCounter : MonoBehaviour
     private CompoundItem _container;
     private CompoundItem _watched;
     private Capacity _capacity;
+    private Action<Item> _onChildrenChanged;
     private bool _isCountDue;
     private float _nextLayout;
+    private float _textWidth;
+
+    public CapacityCounter(IntPtr pointer)
+        : base(pointer)
+    {
+    }
 
     /// <summary>Called for every tile that gets an item.</summary>
     internal static void Bind(GridItemView view, Item item, ItemController controller, IItemOwner owner)
     {
         // Traders, offers, rewards and bodies use the same tiles, but only what the player owns gets a counter.
-        var container = Containers.HasGrids(item) && controller is InventoryController && owner == controller && owner.OwnerType == EOwnerType.Profile
+        var container = Containers.HasGrids(item) && controller is InventoryController && owner?.Pointer == controller.Pointer && owner.OwnerType == EOwnerType.Profile
             ? (CompoundItem)item
             : null;
         var counter = view.GetComponent<CapacityCounter>();
@@ -56,9 +69,21 @@ internal sealed class CapacityCounter : MonoBehaviour
         counter.Invalidate();
     }
 
+    /// <summary>Called every frame. Each counter only does something a few times per second.</summary>
+    internal static void UpdateAll()
+    {
+        if (Active.Count == 0) return;
+        var now = Time.unscaledTime;
+        foreach (var counter in Active)
+        {
+            if (now >= counter._nextLayout) counter.UpdateLayout(now);
+        }
+    }
+
     private void Create(GridItemView view)
     {
         _view = view;
+        _onChildrenChanged = OnChildrenChanged;
         _rect = UiFactory.CreateRect("FuckThisStash Counter", transform);
         _plate = UiFactory.AddImage(_rect, new Color(0f, 0f, 0f, 0.65f));
         _plate.raycastTarget = false;
@@ -75,6 +100,7 @@ internal sealed class CapacityCounter : MonoBehaviour
 
     private void OnEnable()
     {
+        Active.Add(this);
         Settings.Changed += Invalidate;
         Watch(_container);
         Invalidate();
@@ -82,14 +108,14 @@ internal sealed class CapacityCounter : MonoBehaviour
 
     private void OnDisable()
     {
+        Active.Remove(this);
         Settings.Changed -= Invalidate;
         Watch(null);
     }
 
-    private void LateUpdate()
+    private void UpdateLayout(float now)
     {
-        if (Time.unscaledTime < _nextLayout) return;
-        _nextLayout = Time.unscaledTime + LayoutInterval;
+        _nextLayout = now + LayoutInterval;
         var isShown = TileLayout.ShowsCounter && _container != null && _view.Item == _container && _view.IsSearched && !Containers.IsFolded(_container);
         if (isShown && _isCountDue) Count();
         // While the count is not up to date it stays due, so that it is made up for once the counter is shown again.
@@ -105,9 +131,9 @@ internal sealed class CapacityCounter : MonoBehaviour
 
     private void Watch(CompoundItem container)
     {
-        if (_watched != null) _watched.ChildrenChanged.Event_0 -= OnChildrenChanged;
+        if (_watched != null) _watched.ChildrenChanged._onChange -= _onChildrenChanged;
         _watched = container;
-        if (_watched != null) _watched.ChildrenChanged.Event_0 += OnChildrenChanged;
+        if (_watched != null) _watched.ChildrenChanged._onChange += _onChildrenChanged;
     }
 
     private void OnChildrenChanged(Item child)
@@ -130,6 +156,7 @@ internal sealed class CapacityCounter : MonoBehaviour
         if (capacity.Equals(_capacity)) return;
         _capacity = capacity;
         _label.text = $"{(Settings.CapacityDisplay.Value == CapacityDisplay.Used ? capacity.Used : capacity.Available)}/{capacity.Total}";
+        _textWidth = _label.GetPreferredValues(_label.text).x + 1f;
         // Green when empty, yellow at half, red when full.
         _label.color = Settings.ColorCapacity.Value
             ? new Color(Mathf.Min(1f, capacity.Fullness * 2f), Mathf.Min(1f, 2f - capacity.Fullness * 2f), 0f)
@@ -140,13 +167,12 @@ internal sealed class CapacityCounter : MonoBehaviour
 
     private bool Place()
     {
-        var width = _label.GetPreferredValues(_label.text).x + 1f;
         if (TileLayout.IsCounterUnderMarker)
         {
             var cells = _container.CalculateCellSize();
             _rect.anchorMin = _rect.anchorMax = new Vector2(0.5f, 0.5f);
             _rect.pivot = new Vector2(0.5f, 1f);
-            _rect.sizeDelta = new Vector2(Mathf.Min(width + 2f * PlatePadding, _view.RectTransform.rect.width - 2f * CounterPlacement.Inset), TileLayout.CenteredLabelHeight);
+            _rect.sizeDelta = new Vector2(Mathf.Min(_textWidth + 2f * PlatePadding, _view.RectTransform.rect.width - 2f * CounterPlacement.Inset), TileLayout.CenteredLabelHeight);
             _rect.anchoredPosition = new Vector2(0f, -TileLayout.MarkerShift(cells) - TileLayout.MarkerSize(cells) / 2f);
             _label.alignment = TextAlignmentOptions.Midline;
             return true;
@@ -155,7 +181,7 @@ internal sealed class CapacityCounter : MonoBehaviour
         var tile = _view.RectTransform.rect;
         CollectObstacles(tile);
         var isRight = Settings.CapacityPosition.Value == CounterPosition.TopRight;
-        if (!CounterPlacement.TryPlace(tile.width, tile.height, width, isRight, Obstacles, out var placement)) return false;
+        if (!CounterPlacement.TryPlace(tile.width, tile.height, _textWidth, isRight, Obstacles, out var placement)) return false;
         _rect.anchorMin = _rect.anchorMax = _rect.pivot = new Vector2(isRight ? 1f : 0f, 1f);
         _rect.sizeDelta = new Vector2(placement.Width, placement.Height);
         _rect.anchoredPosition = new Vector2(isRight ? -CounterPlacement.Inset : CounterPlacement.Inset, -placement.Top);
@@ -167,8 +193,9 @@ internal sealed class CapacityCounter : MonoBehaviour
     {
         Obstacles.Clear();
         _view.GetComponentsInChildren(false, Graphics);
-        foreach (var graphic in Graphics)
+        for (var i = 0; i < Graphics.Count; i++)
         {
+            var graphic = Graphics[i];
             // The bounds of a text already include characters drawn with a fallback font.
             if (graphic == _label || graphic == _plate || graphic is TMP_SubMeshUI || !IsVisible(graphic)) continue;
             var isTag = graphic == _view._tagColor;
@@ -216,9 +243,9 @@ internal sealed class CapacityCounter : MonoBehaviour
     {
         var min = new Vector2(float.PositiveInfinity, float.PositiveInfinity);
         var max = new Vector2(float.NegativeInfinity, float.NegativeInfinity);
-        foreach (var corner in Corners)
+        for (var i = 0; i < Corners.Length; i++)
         {
-            Vector2 local = _view.RectTransform.InverseTransformPoint(corner);
+            Vector2 local = _view.RectTransform.InverseTransformPoint(Corners[i]);
             min = Vector2.Min(min, local);
             max = Vector2.Max(max, local);
         }

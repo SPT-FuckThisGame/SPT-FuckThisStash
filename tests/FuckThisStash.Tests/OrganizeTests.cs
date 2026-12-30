@@ -142,7 +142,7 @@ internal sealed class OrganizeTests
         var wallet = builder.Container("wallet", 1, 1, 2, 2, builder.Root, 4, 0, StashBuilder.Managed());
         var money = builder.Item("money", 1, 1, builder.Root, 5, 5);
         builder.Item("bolt", 1, 1, builder.Root, 6, 5);
-        builder.Reject(wallet, "bolt");
+        foreach (var other in new[] { "bolt", "thicc", "wallet" }) builder.Reject(wallet, other);
 
         var plan = PlanAssert.Organize(builder.Build());
 
@@ -312,5 +312,120 @@ internal sealed class OrganizeTests
             var container = order.IndexOf(move.Value.Container);
             Assert.That(container, Is.LessThan(order.IndexOf(move.Key)));
         }
+    }
+
+    [Test]
+    public void StoredItems_FillNestedContainersFirst()
+    {
+        var builder = new StashBuilder(10, 10);
+        var outer = builder.Container("case", 4, 4, 8, 8, builder.Root, 0, 0, StashBuilder.Managed(ContainerPriority.High, nested: NestedContainers.Allow));
+        var pack = builder.Container("pack", 4, 5, 2, 2, outer, 0, 0, StashBuilder.Managed(), backpack: true);
+        var box = builder.Container("box", 4, 4, 4, 4, builder.Root, 4, 0, StashBuilder.Managed());
+        for (var i = 0; i < 6; i++) builder.Item("bolt", 1, 1, box, i % 4, i / 4);
+        builder.Reject(outer, "bolt");
+        builder.Reject(outer, "box");
+        var stash = builder.Build();
+
+        var plan = PlanAssert.Organize(stash);
+
+        Assert.That(stash.Items.Count(item => plan.Final(item).Container == pack), Is.EqualTo(4));
+        Assert.That(stash.Items.Count(item => plan.Final(item).Container == box), Is.EqualTo(2));
+        PlanAssert.Apply(plan);
+        Assert.That(PlanAssert.Organize(stash).Moves, Is.Empty);
+    }
+
+    /// <summary>A box for found-in-raid items keeps them, although the larger one takes them, too.</summary>
+    [TestCase(FirFilter.Any, 16)]
+    [TestCase(FirFilter.OnlyFir, 14)]
+    public void StoredItems_FillLargerContainersFirst(int fir, int inLarge)
+    {
+        var builder = new StashBuilder(10, 10);
+        var large = builder.Container("large", 4, 4, 4, 4, builder.Root, 0, 0, StashBuilder.Managed());
+        var small = builder.Container("small", 2, 2, 3, 3, builder.Root, 4, 0, StashBuilder.Managed(fir: (FirFilter)fir));
+        for (var i = 0; i < 14; i++) builder.Item("nut", 1, 1, large, i % 4, i / 4);
+        for (var i = 0; i < 5; i++) builder.Item("bolt", 1, 1, small, i % 3, i / 3, fir: true);
+        var stash = builder.Build();
+
+        var plan = PlanAssert.Organize(stash);
+
+        Assert.That(plan.ContentsOf(stash, large).Count(), Is.EqualTo(inLarge));
+        Assert.That(plan.ContentsOf(stash, small).Count(), Is.EqualTo(19 - inLarge));
+        PlanAssert.Apply(plan);
+        Assert.That(PlanAssert.Organize(stash).Moves, Is.Empty);
+    }
+
+    /// <summary>An ammo case comes first, then a container the user limited to ammo, and both before general storage.</summary>
+    [TestCase(true, true, "case")]
+    [TestCase(false, true, "pack")]
+    [TestCase(true, false, "case")]
+    [TestCase(false, false, "general")]
+    public void StoredAmmo_GoesToTheMostSpecialContainer(bool hasCase, bool hasPack, string expected)
+    {
+        var builder = new StashBuilder(12, 12);
+        var general = builder.Container("general", 4, 4, 8, 8, builder.Root, 0, 0, StashBuilder.Managed());
+        var ammo = builder.Item("ammo", 1, 1, general, 0, 0);
+        var bolt = builder.Item("bolt", 1, 1, general, 1, 0);
+        var onlyAmmo = Enumerable.Range(0, 64).Where(template => template != ammo.Template).ToArray();
+        // The pack is nested and larger, which must not count against an ammo case.
+        if (hasPack) builder.Container("pack", 4, 4, 4, 4, general, 0, 1, StashBuilder.Managed(denied: onlyAmmo), backpack: true);
+        if (hasCase)
+        {
+            var box = builder.Container("case", 2, 2, 2, 2, builder.Root, 4, 0, StashBuilder.Managed());
+            foreach (var other in new[] { "general", "bolt", "pack", "case" }) builder.Reject(box, other);
+        }
+
+        var stash = builder.Build();
+        var plan = PlanAssert.Organize(stash);
+
+        Assert.That(plan.Final(ammo).Container.TemplateId, Is.EqualTo(expected));
+        Assert.That(plan.Final(bolt).Container, Is.EqualTo(general));
+        PlanAssert.Apply(plan);
+        Assert.That(PlanAssert.Organize(stash).Moves, Is.Empty);
+    }
+
+    [Test]
+    public void EqualContainers_AreFilledUpOneAfterTheOther()
+    {
+        var builder = new StashBuilder(12, 12);
+        var used = new[] { 3, 10, 6, 0, 14 };
+        var boxes = used.Select((count, box) =>
+        {
+            var container = builder.Container("box", 2, 2, 4, 4, builder.Root, box * 2, 0, StashBuilder.Managed());
+            for (var i = 0; i < count; i++) builder.Item("bolt", 1, 1, container, i % 4, i / 4);
+            return container;
+        }).ToArray();
+        var stash = builder.Build();
+
+        var plan = PlanAssert.Organize(stash);
+
+        Assert.That(boxes.Select(box => plan.ContentsOf(stash, box).Count()), Is.EqualTo(new[] { 0, 16, 1, 0, 16 }));
+        PlanAssert.Apply(plan);
+        Assert.That(PlanAssert.Organize(stash).Moves, Is.Empty);
+    }
+
+    [Test]
+    public void HigherPriorityContainer_KeepsItsItemsFromNestedOnes()
+    {
+        var builder = new StashBuilder(10, 10);
+        var outer = builder.Container("case", 4, 4, 8, 8, builder.Root, 0, 0, StashBuilder.Managed(ContainerPriority.High, nested: NestedContainers.Allow));
+        builder.Container("pack", 4, 5, 2, 2, outer, 0, 0, StashBuilder.Managed(), backpack: true);
+        builder.Item("bolt", 1, 1, outer, 6, 6);
+
+        Assert.That(PlanAssert.Organize(builder.Build()).Moves, Is.Empty);
+    }
+
+    [Test]
+    public void SpecialContainer_KeepsItsItemsFromNestedOnes()
+    {
+        var builder = new StashBuilder(10, 10);
+        var outer = builder.Container("case", 4, 4, 8, 8, builder.Root, 0, 0, StashBuilder.Managed(nested: NestedContainers.Allow));
+        builder.Container("pack", 4, 5, 2, 2, outer, 0, 0, StashBuilder.Managed(), backpack: true);
+        var special = builder.Container("special", 2, 2, 4, 4, builder.Root, 4, 0, StashBuilder.Managed());
+        builder.Reject(outer, "special");
+        builder.Reject(outer, "ammo");
+        builder.Item("ammo", 1, 1, special, 0, 0);
+        foreach (var other in new[] { "case", "pack", "special" }) builder.Reject(special, other);
+
+        Assert.That(PlanAssert.Organize(builder.Build()).Moves, Is.Empty);
     }
 }

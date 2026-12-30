@@ -57,6 +57,7 @@ internal static class GunFlattener
         items[item.Id] = item;
         var template = item.Template;
         var foldable = item.GetItemComponent<FoldableComponent>();
+        var foldedSlot = foldable?.FoldedSlot;
         var children = new List<GunPart>();
         if (item is ContainerCollection { MergesWithChildren: true } collection)
         {
@@ -67,7 +68,7 @@ internal static class GunFlattener
                 {
                     if (child == null) continue;
                     var canRemove = container is Slot && child.CurrentAddress.Remove(child, simulate: true).Succeeded;
-                    children.Add(Read(child, canRemove, foldable != null && container == foldable.FoldedSlot, items));
+                    children.Add(Read(child, canRemove, foldedSlot != null && container.Pointer == foldedSlot.Pointer, items));
                 }
             }
         }

@@ -1,4 +1,4 @@
-using BepInEx.Bootstrap;
+using BepInEx.Unity.IL2CPP;
 using FuckThisStash.Tiles;
 
 namespace FuckThisStash.UI;
@@ -18,7 +18,7 @@ internal static class TileLayout
     private const float ShiftBelowCounter = 13f;
 
     /// <summary>Two mods must not show the same number, so SPT-FreeSpace keeps the job where it is installed.</summary>
-    internal static bool HasFreeSpaceMod => Chainloader.PluginInfos.ContainsKey(FreeSpaceGuid);
+    internal static bool HasFreeSpaceMod => IL2CPPChainloader.Instance.Plugins.ContainsKey(FreeSpaceGuid);
 
     internal static bool ShowsCounter => Settings.ShowCapacity.Value && !HasFreeSpaceMod;
 

@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using EFT.InventoryLogic;
 
@@ -47,9 +46,12 @@ internal sealed class CharacterLoot
     {
         if (item.PinLockState == EItemPinLockState.Locked) return false;
         var isEmptied = true;
-        foreach (var grid in (item as CompoundItem)?.Grids ?? Array.Empty<Grid>())
+        if (item is CompoundItem { Grids: { } grids })
         {
-            foreach (var content in grid.Items) isEmptied &= Visit(content, isRemovable: true);
+            foreach (var grid in grids)
+            {
+                foreach (var content in grid.Items) isEmptied &= Visit(content, isRemovable: true);
+            }
         }
 
         if (!isRemovable || !item.SpawnedInSession || item.QuestItem || item.PinLockState != EItemPinLockState.Free) return false;

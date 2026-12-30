@@ -16,14 +16,16 @@ internal static class CapacityReader
         foreach (var grid in container.Grids)
         {
             cells += grid.GridWidth * grid.GridHeight;
-            foreach (var pair in grid.ItemCollection)
+            var items = grid.ItemCollection.ItemsList;
+            for (var i = 0; i < items.Count; i++)
             {
-                var size = pair.Key.CalculateCellSize();
+                var item = items[i];
+                var size = item.CalculateCellSize();
                 var footprint = size.X * size.Y;
                 occupied += footprint;
-                if (!Containers.HasGrids(pair.Key) || Containers.IsFolded(pair.Key)) continue;
+                if (!Containers.HasGrids(item) || Containers.IsFolded(item)) continue;
                 nestedCells += footprint;
-                nested = nested.Plus(Measure((CompoundItem)pair.Key, countsNestedAsUsed));
+                nested = nested.Plus(Measure((CompoundItem)item, countsNestedAsUsed));
             }
         }
 

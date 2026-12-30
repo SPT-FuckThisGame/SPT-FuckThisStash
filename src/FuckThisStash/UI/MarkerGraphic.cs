@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -7,6 +8,7 @@ namespace FuckThisStash.UI;
 /// <remarks>
 /// SPT-FreeSpace keeps its counter clear of small graphics and hides it on tiles that have no room left. Graphics that
 /// cover most of the tile count as background there, so a tile-sized one can never cost a tile its counter.
+/// <para>Objects of this class are never collected, because of its base. Tiles are pooled, which keeps their number small.</para>
 /// </remarks>
 [RequireComponent(typeof(CanvasRenderer))]
 internal sealed class MarkerGraphic : MaskableGraphic
@@ -17,6 +19,11 @@ internal sealed class MarkerGraphic : MaskableGraphic
     private float _size;
     private float _shiftDown;
     private bool _hasWarning;
+
+    public MarkerGraphic(IntPtr pointer)
+        : base(pointer)
+    {
+    }
 
     public override Texture mainTexture => Icons.Gear.texture;
 
@@ -31,7 +38,7 @@ internal sealed class MarkerGraphic : MaskableGraphic
         SetVerticesDirty();
     }
 
-    protected override void OnPopulateMesh(VertexHelper mesh)
+    public override void OnPopulateMesh(VertexHelper mesh)
     {
         mesh.Clear();
         var center = rectTransform.rect.center + Vector2.down * _shiftDown;

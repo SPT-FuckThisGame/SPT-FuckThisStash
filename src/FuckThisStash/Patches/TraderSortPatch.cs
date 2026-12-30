@@ -1,17 +1,40 @@
-using System.Collections.Generic;
-using System.Linq;
+using System;
+using System.Reflection;
 using EFT.InventoryLogic;
 using FuckThisStash.Inventory;
 using HarmonyLib;
+using SPTushonka.Reflection.Il2Cpp;
+using SPTushonka.Reflection.Patching;
 
 namespace FuckThisStash.Patches;
 
 /// <summary>Orders trader goods like the stash when the user asked for it.</summary>
-[HarmonyPatch(typeof(ItemSorter), nameof(ItemSorter.Sort), typeof(IEnumerable<Item>))]
-internal static class TraderSortPatch
+internal sealed class TraderSortPatch : ModulePatch
 {
-    private static void Postfix(ref List<Item> __result)
+    private static readonly ErrorThrottle Errors = new(nameof(TraderSortPatch));
+
+    internal TraderSortPatch()
+        : base(PluginInfo.Guid)
     {
-        if (Settings.SortTraders.Value && TraderSorter.IsTraderStock(__result)) __result = TraderSorter.Sort(__result);
+    }
+
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(ItemSorter), nameof(ItemSorter.Sort), [typeof(Il2CppSystem.Collections.Generic.IEnumerable<Item>)]);
+    }
+
+    [PatchPostfix]
+    private static void Postfix(ref Il2CppSystem.Collections.Generic.List<Item> __result)
+    {
+        if (!Settings.SortTraders.Value) return;
+        try
+        {
+            var items = __result.ToManagedList();
+            if (TraderSorter.IsTraderStock(items)) __result = TraderSorter.Sort(items).ToIl2CppList();
+        }
+        catch (Exception exception)
+        {
+            Errors.Report(exception);
+        }
     }
 }

@@ -1,4 +1,4 @@
-"""Compares the stash a client reported (tests/fixtures/SingleRequestMoves.cs, MODE=dump) with a saved SPT profile.
+"""Compares the stash a client reported (tests/live/BatchMoves.cs) with a saved SPT profile.
 
 Usage: python scripts/Compare-StashDump.py <client dump> <profile.json>
 Exits with 1 when an item is missing on one side or lies elsewhere.
@@ -18,11 +18,10 @@ def server_items(path):
     while pending:
         for item in children.get(pending.pop(), []):
             location = item.get("location")
-            if not isinstance(location, dict):
-                continue
-            rotated = int(location["r"] in (1, "Vertical"))
+            # Only items in grids have coordinates; slots have none and magazines store the index of the cartridge.
+            place = (location["x"], location["y"], int(location["r"] in (1, "Vertical"))) if isinstance(location, dict) else (-1, -1, 0)
             stack = (item.get("upd") or {}).get("StackObjectsCount", 1)
-            yield item["_id"], (item["parentId"], item["slotId"], location["x"], location["y"], rotated, int(stack))
+            yield item["_id"], (item["parentId"], item["slotId"], *place, int(stack))
             pending.append(item["_id"])
 
 

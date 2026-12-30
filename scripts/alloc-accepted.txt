@@ -1,0 +1,28 @@
+# Allocating sites that il2cpp-alloc counts as hot, because patches create the buttons and menus that lead to them.
+# None of them runs per frame or per item tile. Format: method | operation | reason
+FuckThisStash.Inventory.BatchMoveOperation.<>c.<CreateCommand>b__21_0 | Item.get_TemplateId [RuntimeInvoke] | runs once per item after a click on Sort, Organize, Unload, Undo or Flatten
+FuckThisStash.Inventory.BatchMoveOperation.<>c.<CreateCommand>b__21_0 | MongoID.op_Implicit [RuntimeInvoke] | runs once per item after a click on Sort, Organize, Unload, Undo or Flatten
+FuckThisStash.Inventory.CharacterLoot.Find | ItemAddress.Remove [RuntimeInvoke] | runs once per item after a click on Sort, Organize, Unload, Undo or Flatten
+FuckThisStash.Inventory.GridFilters.Accepts | Il2CppArrayBase`1.op_Implicit | runs once per item type of a planned layout, or when the rule window opens
+FuckThisStash.Inventory.GridFilters.Matches | ItemTemplate.get__id [RuntimeInvoke] | runs once per item type of a planned layout, or when the rule window opens
+FuckThisStash.Inventory.GunFlattener.Read | ItemAddress.Remove [RuntimeInvoke] | runs once per attachment when a gun is right-clicked or flattened
+FuckThisStash.Inventory.ItemFolder.<FoldAsync>d__0.MoveNext | ItemManipulator.Fold [RuntimeInvoke] | runs once per folded or unfolded item after a click
+FuckThisStash.Inventory.ItemFolder.<FoldAsync>d__0.MoveNext | OperationResult`1.op_Implicit [RuntimeInvoke] | runs once per folded or unfolded item after a click
+FuckThisStash.Inventory.ItemFolder.<OpenAsync>d__1.MoveNext | ItemManipulator.Fold [RuntimeInvoke] | runs once per folded or unfolded item after a click
+FuckThisStash.Inventory.ItemFolder.<OpenAsync>d__1.MoveNext | OperationResult`1.op_Implicit [RuntimeInvoke] | runs once per folded or unfolded item after a click
+FuckThisStash.Inventory.LayoutApplier.Perform | ItemAddress.Add [RuntimeInvoke] | runs once per item after a click on Sort, Organize, Unload, Undo or Flatten
+FuckThisStash.Inventory.LayoutApplier.Perform | ItemAddress.Remove [RuntimeInvoke] | runs once per item after a click on Sort, Organize, Unload, Undo or Flatten
+FuckThisStash.Inventory.SnapshotBuilder.AddChildren | IEnumerator`1.get_Current [ValueInvoke] | runs once per item after a click on Sort, Organize, Unload, Undo or Flatten
+FuckThisStash.Inventory.SnapshotBuilder.CollectTemplates | KeyCollection.GetEnumerator [RuntimeInvoke] | runs once per item after a click on Sort, Organize, Unload, Undo or Flatten
+FuckThisStash.Inventory.SnapshotBuilder.SnapshotGrids | Grid.get_MaxItemsCount [RuntimeInvoke] | runs once per item after a click on Sort, Organize, Unload, Undo or Flatten
+FuckThisStash.Inventory.StackMerger.<MergeAsync>d__0.MoveNext | ItemManipulator.TransferOrMerge [RuntimeInvoke] | runs once per merged stack after a click on Sort or Organize
+FuckThisStash.Inventory.StackMerger.<MergeAsync>d__0.MoveNext | OperationResult`1.op_Implicit [RuntimeInvoke] | runs once per merged stack after a click on Sort or Organize
+FuckThisStash.Inventory.TraderValues.ValueOf | ItemPrice.get_CurrencyId [FieldAccessor] | runs once per item after a click on Sort, Organize, Unload, Undo or Flatten
+FuckThisStash.Inventory.TraderValues.ValueOf | Nullable`1.get_Value [ValueInvoke] | runs once per item after a click on Sort, Organize, Unload, Undo or Flatten
+FuckThisStash.Inventory.TraderValues.ValueOf | Trader.GetUserItemPrice [RuntimeInvoke] | runs once per item after a click on Sort, Organize, Unload, Undo or Flatten
+FuckThisStash.Inventory.UndoRecord.<WearAsync>d__15.MoveNext | ItemManipulator.Move [RuntimeInvoke] | runs once per undone piece of worn equipment
+FuckThisStash.Inventory.UndoRecord.<WearAsync>d__15.MoveNext | OperationResult`1.op_Implicit [RuntimeInvoke] | runs once per undone piece of worn equipment
+FuckThisStash.Rules.CategoryTree.CreateItem | MongoID.op_Implicit [RuntimeInvoke] | runs once per item type when the rule window opens
+FuckThisStash.UI.RuleWindow.<SaveForType>b__41_0 | Item.get_TemplateId [RuntimeInvoke] | runs after a click on "Save for all containers of this type"
+FuckThisStash.Inventory.BatchMoveOperation..ctor | box UInt16 | runs once per request, for the text of the operation id
+FuckThisStash.Planning.Assignment.CompareStates | box ContainerPriority | runs on the worker thread that plans Organize or Unload

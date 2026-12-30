@@ -8,12 +8,14 @@ using EFT.UI;
 using FuckThisStash.Inventory;
 using FuckThisStash.Planning;
 using FuckThisStash.Rules;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using TMPro;
 using UnityEngine;
 
 namespace FuckThisStash.UI;
 
 /// <summary>The window in which the user decides what a container takes.</summary>
+/// <remarks>There is one window, which is never collected because of its base, so it only refers to a container while it is open.</remarks>
 internal sealed class RuleWindow : UIInputNode
 {
     private const float Width = 1000f;
@@ -26,6 +28,7 @@ internal sealed class RuleWindow : UIInputNode
     private static ContainerRule _clipboard;
 
     private CompoundItem _container;
+    private CompoundItem _stash;
     private RuleStore _store;
     private RuleEditor _editor;
     private TextMeshProUGUI _title;
@@ -39,6 +42,11 @@ internal sealed class RuleWindow : UIInputNode
     private ChoiceRow<NestedContainers> _nested;
     private CategoryList _categories;
     private bool _isOwnedOnly;
+
+    public RuleWindow(IntPtr pointer)
+        : base(pointer)
+    {
+    }
 
     /// <summary>Opens the window for a container of the player.</summary>
     internal static void Open(InventoryController controller, CompoundItem container)
@@ -67,6 +75,10 @@ internal sealed class RuleWindow : UIInputNode
     {
         ItemUiContext.Instance.Remove(this);
         base.Close();
+        _container = null;
+        _stash = null;
+        _store = null;
+        _editor = null;
     }
 
     public override ETranslateResult TranslateCommand(ECommand command)
@@ -76,7 +88,7 @@ internal sealed class RuleWindow : UIInputNode
         return command is ECommand.MakeScreenshot or ECommand.ShowConsole ? ETranslateResult.Ignore : ETranslateResult.Block;
     }
 
-    public override void TranslateAxes(ref float[] axes)
+    public override void TranslateAxes(ref Il2CppStructArray<float> axes)
     {
         axes = null;
     }
@@ -166,6 +178,7 @@ internal sealed class RuleWindow : UIInputNode
     private void Show(InventoryController controller, CompoundItem container)
     {
         _container = container;
+        _stash = controller.Inventory.Stash;
         _store = RuleStore.For(controller.Profile.ProfileId);
         var rule = _store.Find(container.Id)?.Clone() ?? new ContainerRule();
         // Opening the window for an unmanaged container is a request to manage it.
@@ -251,8 +264,7 @@ internal sealed class RuleWindow : UIInputNode
 
     private void SaveForType()
     {
-        var root = (CompoundItem)_container.GetRootItem();
-        _store.Set(root.GetAllItems().Where(item => item.TemplateId == _container.TemplateId)
+        _store.Set(_stash.GetAllItems().Where(item => item.TemplateId == _container.TemplateId)
             .Select(item => new KeyValuePair<string, ContainerRule>(item.Id, _editor.Rule.Clone())));
         Close();
     }

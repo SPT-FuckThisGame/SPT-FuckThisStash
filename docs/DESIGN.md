@@ -1,10 +1,10 @@
 # FuckThisStash: design
 
-Status: implemented, tested in the Unity Editor against a test server, not yet in the real game. Written 2026-12-29 for SPT 4.1.6 / EFT 0.16.9.40743.
+Status: ported to SPT 5.0.1 / EFT 1.3.5.1.48982 (IL2CPP) on 2026-12-30. Tested in the game, see [SPT 5.0](#spt-50). Written 2026-12-29 for SPT 4.1.6 / EFT 0.16.9.40743.
 
 FuckThisStash replaces StashManagementHelper. It keeps that mod's sort order and look, and adds moving items into containers by rules the user sets per container, re-sorting what is already stored.
 
-Claims about the game are tagged **CONFIRMED** (read in decompiled 40743 code, SPT 4.1.6 server source or the SPT database) or **TESTED** (run in the Editor).
+Claims about the game are tagged **CONFIRMED** (read in decompiled 40743 code, SPT 4.1.6 server source or the SPT database) or **TESTED** (run in the 4.1 Unity Editor). Claims tagged **TESTED 5.0** were run in the game on SPT 5.0.1. The figures under [Evidence](#evidence) and [Milestones](#milestones) are from 4.1.
 
 ## Goals
 
@@ -82,7 +82,7 @@ The modal also shows the fill level and how many stored items break the rules. I
 
 **Allowed items**
 
-- The tree uses the game's handbook categories. Items without a handbook entry, mostly armor inserts and other fixed parts, are not listed; the setting for "Everything" applies to them.
+- The tree uses the game's handbook categories. Items without a handbook entry or in a category without a name, mostly armor inserts and other fixed parts, are not listed; the setting for "Everything" applies to them.
 - Items the container can never accept are hidden.
 - During a search, the checkbox of a category stands for the listed matches only, for its state as well as for clicks. A category that matches by its own name is changed as a whole. "Only owned" doesn't limit clicks.
 - Ticking a category includes items that mods add to it later. A setting on an item or subcategory overrides its parent category.
@@ -142,8 +142,12 @@ Plans are compared in this order. A later point only decides when all earlier on
 2. Fewest loose cells in the stash.
 3. Fewest bulky items (larger than 1×1) left loose.
 4. Best match with priorities: an item goes to the highest-priority container that takes it, unless using a lower one lets something else fit.
-5. Same item types kept together.
-6. Fewest moves.
+5. Most cells stored in containers for special items. First come those whose grids take less than half as many item types as the least picky one, such as an ammo case; then those that only their rules limit that much, or to items by their FIR mark.
+6. Most cells stored in containers that lie inside other containers, which keeps room in the outer ones.
+7. Most cells stored in large containers.
+8. Full and empty containers instead of many partly filled ones.
+9. Same item types kept together.
+10. Fewest moves.
 
 The current layout is always one of the candidates. If no plan beats it, positions inside containers stay as they are.
 
@@ -153,8 +157,8 @@ The current layout is always one of the candidates. If no plan beats it, positio
 2. **Merge** partial stacks. FIR and non-FIR stacks are never merged.
 3. **Fold** weapons and empty packs.
 4. **Pool** the loose stash items and the contents of all managed containers. Stored items get no special treatment.
-5. **Assign.** Within a priority, containers that accept fewer item types are filled first, and FIR-restricted ones before unrestricted ones. Bulky items first, nested containers included; 1×1 items fill the gaps.
-6. **Improve** by swapping items between containers while the plan gets better, within a fixed number of attempts. The result therefore does not depend on the speed of the PC. Stored items then move up to containers with a higher priority as far as those have room.
+5. **Assign.** Within a priority, containers that accept fewer item types, by their rules as well, are filled first, and FIR-restricted ones before unrestricted ones. That only decides where loose items start; step 6 applies the final order. Bulky items first, nested containers included; 1×1 items fill the gaps.
+6. **Improve** by swapping items between containers while the plan gets better, within a fixed number of attempts. The result therefore does not depend on the speed of the PC. Stored items then move to better containers as far as those have room, in the order of points 4 to 8 above.
 7. **Lay out** the stash and every changed container by the [sort order](#sort-order). If that does not fit, the densest layout is used.
 8. **Validate, apply, report.**
 
@@ -214,7 +218,7 @@ The game's sort sends one `ApplyInventoryChanges` command. **CONFIRMED** in code
 
 **TESTED:** a result with targets in several containers moves everything in one request, including a container that moves, receives an item and gives one away at the same time. 3,510 moves took 0.37 s; client, saved profile and a restarted client agreed on every item.
 
-The game raises four events per item, and quest and hideout listeners make them expensive: the same 3,510 moves took 40.5 s before the listeners were held back until the last item (`BatchEventsPatch`).
+The game raises four events per item, and quest and hideout listeners make them expensive: the same 3,510 moves took 40.5 s before the listeners were held back until the last item (`BatchEventsPatch`). They may only be held back for items that start and end in the stash. The operation looks up where each item starts before the first move, because a worn backpack can move to the stash together with its contents.
 
 Consequences:
 
@@ -229,6 +233,13 @@ A wrong plan would be saved to the profile, so every plan passes three checks:
 1. **Own validator**, separate from the planner: every item placed exactly once, all constraints above hold. Cycles must be caught here, because the game's parent walk may never end on one.
 2. **Game dry run:** apply the plan locally through the game's own `Grid.Add` and roll it back, as the vanilla sort does.
 3. **Staleness check:** if the inventory changed since the snapshot, the run stops and asks the user to try again.
+
+**On 5.0 the server goes first.** `BackEndInventoryController.Execute` sends the request and runs the operation only after the server accepted it. An error on the client therefore leaves the server with the new layout:
+
+- `BatchMoveOperation.ExecuteInternal` catches everything, rolls back and reports a failed result. An exception that leaves it would never reach the caller.
+- `LayoutApplier` then sends the old positions as a second request. If that or the rollback fails, the user is told to restart the game.
+- **TESTED 5.0** with an exception thrown halfway through removing and through adding: client and saved profile matched the old layout. Without the second request, all 52 moved items differed.
+- Operations are never collected on 5.0. `LayoutApplier` clears each one when it is done, whatever the outcome.
 
 If a check fails, nothing is sent. The run logs one error and tells the user.
 
@@ -265,6 +276,8 @@ The snapshot is taken and the plan applied on the main thread. Planning runs on 
 | Organize button | Postfix on `EFT.UI.DragAndDrop.GridSortPanel.Show` |
 | Sort | Prefix on `EFT.UI.DragAndDrop.GridSortPanel.ButtonClickHandler` |
 | Batch events | Prefixes on `ItemController.SafeAddItemEventInvoke` and `SafeRemoveItemEvent` |
+| Rule window | Postfix on `EFT.UI.ItemUiContext.CloseAllWindows` |
+| Trader sorting | Postfix on `EFT.InventoryLogic.ItemSorter.Sort` |
 
 Rules are keyed by the player's item ids, so the marker can't appear on trader, flea or other people's items.
 
@@ -361,9 +374,24 @@ The planner figures hold for StashManagementHelper's sort order, for grouping by
 | 4 | Organize and undo | 4,401 items in 146 containers: 1.0 s with Keep, 1.5 s with Allow, including merging. The loose stash went from 916 to 551 and 314 cells. Undo restored the exact layout. |
 | 5 | Opening folded packs | Works in the Editor with imitated folding, including undo. |
 
+## SPT 5.0
+
+**TESTED 5.0** in the main menu, on a test profile with 1,299 items and 13 cases:
+
+| Test | Result |
+|---|---|
+| Organize, about 1,200 moves, most of them into cases | 0.53 s. A second run moves nothing. |
+| Organize with an empty managed backpack inside a case, nothing loose | The backpack is filled (20 of 20 cells). A second run moves nothing, Undo restores the exact layout. |
+| 151 moves in one request, 150 of them into a case | 49 ms, one event for the listeners |
+| Undo after Organize, Sort, Unload and Flatten | Every item is back in its place |
+| Buttons, both menus, rule window, cogwheel, counter positions, trader sorting | Work |
+| Saved profile after each group of tests | Same as the client |
+| Counter on 9 tiles | Nothing allocated on frames without a check. A check runs every 0.25 s per tile and takes 10 µs and 136 bytes on the C# heap. No measurable difference in frame time. |
+
 ## Still open
 
-- A look at everything in the real game, with the real Foldables, UI Fixes and SPT-FreeSpace installed.
+- Unload after a real raid, and the counter during a raid.
+- The real Foldables, UI Fixes and SPT-FreeSpace, as far as they exist for 5.0.
 - Containers keep their id through a raid, but items sent by mail get new ids (`MailSendService`, **CONFIRMED**). A container returned by insurance loses its rules.
 
 ## Game facts used

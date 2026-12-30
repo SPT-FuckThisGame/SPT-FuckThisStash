@@ -1,24 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Converters;
-using Newtonsoft.Json.Serialization;
+using System.Text.Json;
 
 namespace FuckThisStash.Rules;
 
 /// <summary>The rules of one profile, by container item id. Every change is written to disk at once.</summary>
 internal sealed class RuleStore
 {
-    private const int CurrentVersion = 1;
-
-    private static readonly JsonSerializerSettings Format = new()
-    {
-        Formatting = Formatting.Indented,
-        ContractResolver = new DefaultContractResolver { NamingStrategy = new CamelCaseNamingStrategy(processDictionaryKeys: false, overrideSpecifiedNames: false) },
-        Converters = { new StringEnumConverter() }
-    };
-
     private static RuleStore _current;
 
     private readonly string _profileId;
@@ -61,9 +50,7 @@ internal sealed class RuleStore
         if (!File.Exists(_path)) return new Dictionary<string, ContainerRule>();
         try
         {
-            var file = JsonConvert.DeserializeObject<RuleFile>(File.ReadAllText(_path), Format);
-            if (file.Version > CurrentVersion) throw new JsonException("it was written by a newer version of the mod");
-            return file.Containers;
+            return RuleFile.Parse(File.ReadAllText(_path));
         }
         catch (Exception exception) when (exception is IOException or JsonException or UnauthorizedAccessException)
         {
@@ -80,15 +67,8 @@ internal sealed class RuleStore
         Directory.CreateDirectory(ModPaths.ConfigDir);
         // Writing to a second file first keeps the old rules intact when the game is closed in between.
         var temporary = _path + ".tmp";
-        File.WriteAllText(temporary, JsonConvert.SerializeObject(new RuleFile { Version = CurrentVersion, Containers = _rules }, Format));
+        File.WriteAllText(temporary, RuleFile.Write(_rules));
         if (File.Exists(_path)) File.Replace(temporary, _path, null);
         else File.Move(temporary, _path);
-    }
-
-    private sealed class RuleFile
-    {
-        public int Version { get; set; }
-
-        public Dictionary<string, ContainerRule> Containers { get; set; } = new();
     }
 }

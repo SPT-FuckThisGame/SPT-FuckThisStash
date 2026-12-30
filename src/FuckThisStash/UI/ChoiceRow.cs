@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace FuckThisStash.UI;
@@ -24,6 +25,6 @@ internal sealed class ChoiceRow<T>
 
     internal void Show(T value)
     {
-        foreach (var choice in _choices) choice.Button.SetSelected(Equals(choice.Value, value));
+        foreach (var choice in _choices) choice.Button.SetSelected(EqualityComparer<T>.Default.Equals(choice.Value, value));
     }
 }

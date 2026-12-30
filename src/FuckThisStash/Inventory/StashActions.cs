@@ -280,10 +280,10 @@ internal static class StashActions
             return false;
         }
 
-        var result = await LayoutApplier.ApplyAsync(controller, moves);
-        if (result.Succeed) return true;
-        Plugin.Log.LogError("The layout could not be applied: " + result.Error);
-        Warn("The new layout could not be applied.");
+        // The actions are only offered for this controller; raids use others, which have no backend request.
+        var problem = await LayoutApplier.ApplyAsync((BackEndInventoryController)controller, moves);
+        if (problem == null) return true;
+        Warn(problem);
         return false;
     }
 

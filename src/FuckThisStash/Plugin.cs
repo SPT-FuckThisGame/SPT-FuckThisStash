@@ -1,24 +1,26 @@
 using System;
 using BepInEx;
 using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
+using EFT.InventoryLogic;
 using FuckThisStash.Patches;
-using FuckThisStash.UI;
-using HarmonyLib;
+using SPTushonka.Reflection.Patching;
 
 namespace FuckThisStash;
 
 [BepInPlugin(PluginInfo.Guid, PluginInfo.Name, PluginInfo.Version)]
-[BepInDependency("com.SPT.core")]
+[BepInDependency("com.sptushonka.core")]
 [BepInDependency(StashManagementHelperGuid, BepInDependency.DependencyFlags.SoftDependency)]
-public sealed class Plugin : BaseUnityPlugin
+public sealed class Plugin : BasePlugin
 {
-    internal static ManualLogSource Log;
     private const string StashManagementHelperGuid = "com.markosz.stashmanagementhelper";
-    private Harmony _harmony;
 
-    private void Awake()
+    /// <summary>The plugin's only log source, for the static code that can't reach <see cref="BasePlugin.Log"/>.</summary>
+    internal static new ManualLogSource Log;
+
+    public override void Load()
     {
-        Log = Logger;
+        Log = base.Log;
         Settings.Bind(Config);
         if (!Settings.Enabled.Value)
         {
@@ -26,70 +28,60 @@ public sealed class Plugin : BaseUnityPlugin
             return;
         }
 
-        if (BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey(StashManagementHelperGuid))
+        if (IL2CPPChainloader.Instance.Plugins.ContainsKey(StashManagementHelperGuid))
         {
             Log.LogError("StashManagementHelper is installed and changes the same sort button. Remove it to use FuckThisStash.");
             return;
         }
 
-        _harmony = new Harmony(PluginInfo.Guid);
-        StartFeatures(_harmony);
+        // Without the batch patch every action would still work, only slowly, so nothing depends on its success.
+        TryStart("Fast batches", () => [new BatchEventsPatch(nameof(ItemController.SafeAddItemEventInvoke)), new BatchEventsPatch(nameof(ItemController.SafeRemoveItemEvent))]);
+        TryStart("Sort", () => [new SortPatch()]);
+        TryStart("Buttons", () => [new SortPanelShowPatch()]);
+        TryStart("Rules", () => [new ItemContextMenuPatch(), new CloseAllWindowsPatch()]);
+        TryStart("Markers", () => [new GridItemViewPatch()]);
+        TryStart("Trader sorting", () => [new TraderSortPatch()]);
+        AddComponent<FrameUpdater>();
+        ModulePatch.Summarise(PluginInfo.Name);
         Log.LogInfo(PluginInfo.Name + " " + PluginInfo.Version + " loaded.");
     }
 
-    /// <summary>Patches the game, one feature after the other, so that a failing one doesn't take the others down.</summary>
-    internal static void StartFeatures(Harmony harmony)
+    /// <summary>Debug output only, gated on the Debug logging setting. Rate-limit callers that run often; never log per frame.</summary>
+    internal static void LogDebug(string message)
     {
-        // Without the batch patch every action would still work, only slowly, so nothing depends on its success.
-        TryStart("Fast batches", () => Patch(typeof(BatchEventsPatch)));
-        TryStart("Sort", () => Patch(typeof(SortPatch)));
-        TryStart("Buttons", () => Patch(typeof(SortPanelShowPatch)));
-        TryStart("Rules", () => Patch(typeof(ItemContextMenuPatch), typeof(CloseAllWindowsPatch)));
-        TryStart("Markers", () => Patch(typeof(GridItemViewPatch)));
-        TryStart("Trader sorting", () => Patch(typeof(TraderSortPatch)));
-
-        void Patch(params Type[] patches)
-        {
-            foreach (var patch in patches) harmony.CreateClassProcessor(patch).Patch();
-        }
+        if (Settings.DebugLogging != null && Settings.DebugLogging.Value) Log.LogInfo("[debug] " + message);
     }
 
-    private void Update()
+    /// <summary>
+    /// Enables the patches of one feature. If one fails, those already applied are disabled again, one error is logged
+    /// and the rest of the plugin keeps running.
+    /// </summary>
+    private static void TryStart(string feature, Func<ModulePatch[]> createPatches)
     {
-        if (IsPressed(Settings.DebugLoggingHotkey.Value)) Settings.DebugLogging.Value = !Settings.DebugLogging.Value;
-        if (IsPressed(Settings.UnloadHotkey.Value)) SortButtons.PressUnload();
-
-        // Hotkeys are unbound by default; poll only when the user bound one.
-        static bool IsPressed(BepInEx.Configuration.KeyboardShortcut hotkey) => hotkey.MainKey != UnityEngine.KeyCode.None && hotkey.IsDown();
-    }
-
-    private void OnDestroy()
-    {
-        _harmony?.UnpatchSelf();
-        _harmony = null;
-    }
-
-    // Runs one feature's start-up. On failure the feature stays off, one error is logged, and the plugin keeps running.
-    internal static bool TryStart(string feature, Action start)
-    {
+        ModulePatch[] patches = [];
         try
         {
-            start();
-            return true;
+            patches = createPatches();
+            foreach (var patch in patches) patch.Enable();
         }
         catch (Exception exception)
         {
             Log.LogError("Feature '" + feature + "' failed to start and is disabled: " + exception);
-            return false;
+            foreach (var patch in patches) TryDisable(patch);
         }
     }
 
-    // Debug output only, gated on the Debug logging setting. Rate-limit callers that run often; never log per frame.
-    internal static void LogDebug(string message)
+    private static void TryDisable(ModulePatch patch)
     {
-        if (Settings.DebugLogging != null && Settings.DebugLogging.Value)
+        // Without a target nothing was applied, and Disable would throw.
+        if (patch.TargetMethod is null) return;
+        try
         {
-            Log.LogInfo("[debug] " + message);
+            patch.Disable();
+        }
+        catch (Exception exception)
+        {
+            Log.LogError($"Could not disable {patch.GetType().Name}: {exception}");
         }
     }
 }

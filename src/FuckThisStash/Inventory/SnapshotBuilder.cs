@@ -58,7 +58,6 @@ internal sealed class SnapshotBuilder
     internal static ItemSnapshot CreateDetached(Item item)
     {
         var size = item.CalculateCellSize();
-        var grids = item is CompoundItem compound ? compound.Grids : Array.Empty<Grid>();
         return new ItemSnapshot
         {
             Id = item.Id,
@@ -67,7 +66,7 @@ internal sealed class SnapshotBuilder
             Height = size.Y,
             TypeRank = StashActions.RankOf(item),
             Weight = item.TotalWeight,
-            Grids = Array.ConvertAll(grids, grid => new GridSnapshot(grid.GridWidth, grid.GridHeight, 0, int.MaxValue))
+            Grids = item is CompoundItem { Grids: { } grids } ? grids.Select(grid => new GridSnapshot(grid.GridWidth, grid.GridHeight, 0, int.MaxValue)).ToArray() : []
         };
     }
 
@@ -177,7 +176,7 @@ internal sealed class SnapshotBuilder
                 _filterGrids.Add(grid);
             }
 
-            result[index] = new GridSnapshot(grid.GridWidth, grid.GridHeight, filter, grid.MaxItemsCount ?? int.MaxValue);
+            result[index] = new GridSnapshot(grid.GridWidth, grid.GridHeight, filter, Il2CppSystem.NullableExtensions.ToNullable(grid.MaxItemsCount) ?? int.MaxValue);
         }
 
         return result;

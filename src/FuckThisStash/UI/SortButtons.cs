@@ -18,6 +18,11 @@ internal sealed class SortButtons : MonoBehaviour, IPointerClickHandler
     private ActionButton[] _actions = Array.Empty<ActionButton>();
     private HoverTooltipArea _tooltip;
 
+    public SortButtons(IntPtr pointer)
+        : base(pointer)
+    {
+    }
+
     internal static void Attach(GridSortPanel panel, InventoryController controller, CompoundItem container)
     {
         var isSupported = controller is BackEndInventoryController;

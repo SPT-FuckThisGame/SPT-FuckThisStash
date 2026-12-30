@@ -1,6 +1,7 @@
 using System.Threading.Tasks;
 using Diz.LanguageExtensions;
 using EFT.InventoryLogic;
+using SPTushonka.Reflection.Il2Cpp;
 
 namespace FuckThisStash.Inventory;
 
@@ -16,7 +17,7 @@ internal static class Transactions
             return false;
         }
 
-        var result = await controller.TryRunNetworkTransaction(operation);
+        var result = await controller.TryRunNetworkTransaction(operation).AsManaged();
         if (result.Succeed) return true;
         Plugin.LogDebug("Operation failed: " + result.Error);
         return false;

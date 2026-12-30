@@ -2,13 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Newtonsoft.Json;
+using System.Text.Json;
 
 namespace FuckThisStash.Inventory;
 
 /// <summary>The order of item types, kept in a file the user can edit.</summary>
 internal static class SortOrderFile
 {
+    /// <remarks>Reading is as lenient as on SPT 4.1, because users edit the file.</remarks>
+    private static readonly JsonSerializerOptions Format = new() { WriteIndented = true, AllowTrailingCommas = true, ReadCommentHandling = JsonCommentHandling.Skip };
     private static readonly string Location = Path.Combine(ModPaths.ConfigDir, "sort-order.json");
     private static DateTime _readAt;
     private static int[] _ranks = DefaultRanks();
@@ -23,13 +25,13 @@ internal static class SortOrderFile
             if (!File.Exists(Location))
             {
                 Directory.CreateDirectory(ModPaths.ConfigDir);
-                File.WriteAllText(Location, JsonConvert.SerializeObject(Enum.GetNames(typeof(ItemKind)), Formatting.Indented));
+                File.WriteAllText(Location, JsonSerializer.Serialize(Enum.GetNames(typeof(ItemKind)), Format));
             }
 
             var changedAt = File.GetLastWriteTimeUtc(Location);
             if (changedAt == _readAt) return;
             _readAt = changedAt;
-            _ranks = Parse(JsonConvert.DeserializeObject<List<string>>(File.ReadAllText(Location)));
+            _ranks = Parse(JsonSerializer.Deserialize<List<string>>(File.ReadAllText(Location), Format));
         }
         catch (Exception exception) when (exception is IOException or JsonException or UnauthorizedAccessException)
         {

@@ -1,17 +1,26 @@
 using System;
+using System.Reflection;
 using EFT.InventoryLogic;
 using EFT.UI.DragAndDrop;
 using FuckThisStash.UI;
 using HarmonyLib;
+using SPTushonka.Reflection.Patching;
 
 namespace FuckThisStash.Patches;
 
 /// <summary>Updates the cogwheel and the free space counter whenever an item tile gets an item.</summary>
-[HarmonyPatch(typeof(GridItemView), nameof(GridItemView.NewGridItemView))]
-internal static class GridItemViewPatch
+internal sealed class GridItemViewPatch : ModulePatch
 {
     private static bool _hasFailed;
 
+    internal GridItemViewPatch()
+        : base(PluginInfo.Guid)
+    {
+    }
+
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(GridItemView), nameof(GridItemView.NewGridItemView));
+
+    [PatchPostfix]
     private static void Postfix(GridItemView __instance, Item item, ItemController itemController, IItemOwner itemOwner)
     {
         if (_hasFailed) return;

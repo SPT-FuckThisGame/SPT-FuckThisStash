@@ -6,6 +6,7 @@ using EFT;
 using EFT.InventoryLogic;
 using EFT.Trading;
 using EFT.UI;
+using SPTushonka.Reflection.Il2Cpp;
 
 namespace FuckThisStash.Inventory;
 
@@ -28,7 +29,7 @@ internal sealed class TraderValues
         foreach (var trader in traders)
         {
             if (trader._supplyData != null) continue;
-            var result = await session.GetSupplyData(trader.Id);
+            var result = await session.GetSupplyData(trader.Id).AsManaged();
             if (result.Succeed) trader._supplyData = result.Value;
             else Plugin.Log.LogWarning($"No prices from trader {trader.Id}: {result.Error}");
         }
@@ -42,7 +43,8 @@ internal sealed class TraderValues
         var best = 0d;
         foreach (var trader in _traders)
         {
-            if (trader.GetUserItemPrice(item) is not { } price) continue;
+            if (trader.GetUserItemPrice(item) is not { HasValue: true } offer) continue;
+            var price = offer.Value;
             var rate = 1d;
             if (price.CurrencyId.HasValue) trader._supplyData?.CurrencyCourses.TryGetValue(price.CurrencyId.Value, out rate);
             best = Math.Max(best, price.Amount * rate);

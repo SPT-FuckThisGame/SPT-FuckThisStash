@@ -21,6 +21,7 @@
     <Compile Include="..\..\src\FuckThisStash\Rules\CheckState.cs" Link="Rules\CheckState.cs" />
     <Compile Include="..\..\src\FuckThisStash\Rules\ContainerRule.cs" Link="Rules\ContainerRule.cs" />
     <Compile Include="..\..\src\FuckThisStash\Rules\RuleEditor.cs" Link="Rules\RuleEditor.cs" />
+    <Compile Include="..\..\src\FuckThisStash\Rules\RuleFile.cs" Link="Rules\RuleFile.cs" />
     <Content Include="Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

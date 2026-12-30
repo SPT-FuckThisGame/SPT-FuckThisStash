@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Comfort.Common;
 using Diz.LanguageExtensions;
@@ -38,10 +40,53 @@ internal static class LayoutApplier
     }
 
     /// <summary>Sends the simulated moves to the server and applies them locally.</summary>
-    internal static Task<IResult> ApplyAsync(InventoryController controller, IReadOnlyList<PlannedMove> moves)
+    /// <remarks>
+    /// The game does this in that order. When the local part fails, the server gets the old layout back, or the stash
+    /// would come up in the new one after a restart.
+    /// </remarks>
+    /// <returns>A message for the user when the moves were not applied, otherwise null.</returns>
+    internal static async Task<string> ApplyAsync(BackEndInventoryController controller, IReadOnlyList<PlannedMove> moves)
     {
-        var completion = new TaskCompletionSource<IResult>();
-        controller.Execute(new BatchMoveOperation(controller, moves), result => completion.SetResult(result));
+        var origins = moves.Select(move => new PlannedMove(move.Item, move.Item.CurrentAddress)).ToArray();
+        var operation = new BatchMoveOperation(controller, moves);
+        try
+        {
+            var result = await RunAsync(callback => controller.Execute(operation, callback));
+            if (result.Succeed) return null;
+            Plugin.Log.LogError("The layout could not be applied: " + result.Error);
+            if (!operation.HasFailedLocally) return "The new layout could not be applied. Nothing was moved.";
+
+            var isRestored = await TryRestoreServerAsync(controller, origins);
+            if (isRestored && !operation.IsInventoryBroken) return "The new layout could not be applied. Everything is back where it was.";
+            return "The new layout could not be applied, and the inventory shown may be wrong. Restart the game before you move anything.";
+        }
+        finally
+        {
+            operation.Release();
+        }
+    }
+
+    private static async Task<bool> TryRestoreServerAsync(BackEndInventoryController controller, IReadOnlyList<PlannedMove> origins)
+    {
+        try
+        {
+            var result = await RunAsync(callback => controller._backendSession.SendOperationRightNow(BatchMoveOperation.CreateCommand(origins), callback));
+            if (result.Succeed) return true;
+            Plugin.Log.LogError("The server refused to restore the old layout: " + result.Error);
+        }
+        catch (Exception exception)
+        {
+            Plugin.Log.LogError("The old layout could not be sent to the server: " + exception);
+        }
+
+        return false;
+    }
+
+    /// <summary>Waits for a game callback. The rest of the caller runs after the game's own code around it has finished.</summary>
+    private static Task<IResult> RunAsync(Action<Callback> start)
+    {
+        var completion = new TaskCompletionSource<IResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        start(new Action<IResult>(result => completion.TrySetResult(result)));
         return completion.Task;
     }
 
@@ -65,9 +110,10 @@ internal static class LayoutApplier
         return null;
     }
 
+    /// <summary>Takes back what <see cref="Perform"/> did, last step first.</summary>
     internal static void TakeBack(IReadOnlyList<ContainerRemoveResult> removed, IReadOnlyList<ContainerAddResult> added)
     {
-        added.RollBack();
-        removed.RollBack();
+        for (var i = added.Count - 1; i >= 0; i--) added[i].RollBack();
+        for (var i = removed.Count - 1; i >= 0; i--) removed[i].RollBack();
     }
 }

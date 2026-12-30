@@ -1,6 +1,6 @@
 # Fuck This Stash
 
-Sorts your stash, moves items into your containers by rules you set per container, and unloads your raid loot with one click. For SPT 4.1.
+Sorts your stash, moves items into your containers by rules you set per container, and unloads your raid loot with one click. For SPT 5.0.
 
 It replaces StashManagementHelper. Remove that mod before you install this one; while both are installed, Fuck This Stash stays off.
 
@@ -58,7 +58,7 @@ Pinned and locked guns stay as they are, and so do guns in containers you don't 
 | Setting | What it does |
 |---|---|
 | Managed by Organize | Switches the container on or off. The rules are kept. |
-| Priority | When several containers take an item, the one with the higher priority gets it. |
+| Priority | When several containers take an item, the one with the higher priority gets it. At the same priority, cases made for special items, such as an ammo case, come first, then containers whose rules allow only a few kinds of items, then containers inside other containers, then larger ones before smaller ones. Of several equal containers, the fullest one is filled up first. |
 | Found in raid | Take any items, only found-in-raid ones, or only others. |
 | Containers inside this one | **Keep**: containers inside stay, none are added. **Allow**: containers are treated like other items. **Deny**: containers inside are moved out. |
 | Items and categories | Tick what may go in. A category also covers items that mods add to it later. While you search, a click on a category only changes the matches listed below it. |
@@ -102,10 +102,10 @@ By default, containers come first, then large items, then the item type. Change 
 
 ## Build
 
-Set `TARKOV_SPT_INSTALL` to your SPT folder.
+Set `TARKOV_SPT5_INSTALL` to your SPT 5.0 folder.
 
 ```powershell
-dotnet test tests/FuckThisStash.Tests -c Release
+.\scripts\Check.ps1            # build, unit tests and static checks
 .\scripts\Build.ps1            # creates the zip in artifacts/release
 .\scripts\Build.ps1 -Install   # also installs it; close the game first
 ```

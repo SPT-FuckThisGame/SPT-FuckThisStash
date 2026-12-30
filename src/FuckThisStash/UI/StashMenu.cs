@@ -6,16 +6,29 @@ using EFT.InventoryLogic;
 using EFT.UI;
 using FuckThisStash.Inventory;
 using FuckThisStash.Rules;
+using Il2CppInterop.Runtime.Injection;
 using UnityEngine;
 
 namespace FuckThisStash.UI;
 
 /// <summary>The right-click menus of the sort and Organize buttons.</summary>
+/// <remarks>
+/// Objects of this class are never collected, because its base is neither a component nor a plain object. A menu
+/// therefore lets go of its entries, which refer to the inventory, as soon as it is closed.
+/// </remarks>
 internal sealed class StashMenu : BaseEmptyContextInteractions
 {
-    private StashMenu(ItemUiContext context)
-        : base(context)
+    /// <summary>Used by the interop to wrap an existing object.</summary>
+    public StashMenu(IntPtr pointer)
+        : base(pointer)
     {
+    }
+
+    private StashMenu(ItemUiContext context)
+        : base(ClassInjector.DerivedConstructorPointer<StashMenu>())
+    {
+        ClassInjector.DerivedConstructorBody(this);
+        ClassInjector.InvokeBaseConstructor(this, context);
     }
 
     public override bool HasIcons => false;
@@ -75,7 +88,25 @@ internal sealed class StashMenu : BaseEmptyContextInteractions
             () => StashActions.FlattenAllAsync(controller), () => { });
     }
 
-    private void Show(Vector2 position) => ItemUiContext.Instance.ContextMenu.Show<EEmptyEnum>(position, this, null, (Item)null);
+    private void Show(Vector2 position)
+    {
+        var contextMenu = ItemUiContext.Instance.ContextMenu;
+        Action onClosed = null;
+        onClosed = () =>
+        {
+            contextMenu.OnMenuClosed._onChange -= onClosed;
+            Release();
+        };
+        contextMenu.OnMenuClosed._onChange += onClosed;
+        contextMenu.Show<EEmptyEnum>(position, this, null, (Item)null);
+    }
+
+    /// <remarks>The game runs a clicked entry before it closes the menu, and a pending question keeps its own reference to what it needs.</remarks>
+    private void Release()
+    {
+        _dynamicInteractions.Clear();
+        UIContext = null;
+    }
 
     private static bool IsWearable(Item item) => item is Backpack or Vest;
 
@@ -90,5 +121,5 @@ internal sealed class StashMenu : BaseEmptyContextInteractions
     }
 
     // The key doubles as the caption: the game shows it untranslated when it has no text for it.
-    private void Add(string id, string caption, Action action) => method_2(id, caption, action);
+    private void Add(string id, string caption, Action action) => AddDynamicInteraction(id, caption, action);
 }

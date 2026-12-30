@@ -8,27 +8,32 @@ artifacts/release/<Name>-<version>-<SptLabel>-<treehash12>.zip, verifies the exa
 hashes, and writes <zip>.receipt.json. Nothing is installed unless -Install is given.
 Client payload: BepInEx/plugins/<Name>/ and, when src/<Name>.Patcher exists, BepInEx/patchers/<Name>/. Never .pdb.
 Server payload: SPT_Runtime/user/mods/<Name>/ with config.defaults.json. config.json is user-owned and never shipped;
-the mod creates it from the defaults on first start.
+the mod creates it from the defaults on first start. SPT 5.0 rejects a server mod that has a .js or .ts file or a
+plugins subfolder, and then loads no mod at all, so neither may be packaged or present in the installed folder.
 -Install refuses client parts while EscapeFromTarkov runs, and server parts while the SPT server of the target
 install runs (stop it, install, start it again: the server only loads mods at start). Neither depends on the other:
 a client-only install is fine with the server running, and a server-only install is fine while the game is open
 (outside a raid). It overwrites the payload files in place (no backup, nothing deleted) and writes
 artifacts/install-receipt.json.
+Run scripts/Check.ps1 before releasing.
 .PARAMETER Configuration
 Build configuration. Default Release.
 .PARAMETER SptInstallPath
-SPT install root. Default: $env:TARKOV_SPT_INSTALL.
+SPT 5.0 install root. Default: $env:TARKOV_SPT5_INSTALL.
 .PARAMETER Install
 Copy the packaged payload into the SPT install.
 .PARAMETER SkipBuild
 Package the existing build output without running dotnet build.
+.PARAMETER UseLocalRefs
+Compile against the install's own assemblies instead of the NuGet packages (-p:SptUseLocalRefs=true).
 #>
 [CmdletBinding()]
 param(
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Release',
-    [string]$SptInstallPath = $env:TARKOV_SPT_INSTALL,
+    [string]$SptInstallPath = $env:TARKOV_SPT5_INSTALL,
     [switch]$Install,
-    [switch]$SkipBuild
+    [switch]$SkipBuild,
+    [switch]$UseLocalRefs
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression
@@ -66,12 +71,14 @@ function Write-Utf8([string]$Path, [string]$Text) {
 }
 
 # --- install path -----------------------------------------------------------------------------------
-if ([string]::IsNullOrWhiteSpace($SptInstallPath)) { throw 'SPT install path is empty. Set TARKOV_SPT_INSTALL or pass -SptInstallPath.' }
+if ([string]::IsNullOrWhiteSpace($SptInstallPath)) { throw 'SPT install path is empty. Set TARKOV_SPT5_INSTALL or pass -SptInstallPath.' }
 if (-not (Test-Path -LiteralPath $SptInstallPath -PathType Container)) { throw "SPT install path does not exist: $SptInstallPath" }
 $SptInstallPath = [IO.Path]::GetFullPath($SptInstallPath).TrimEnd('\', '/')
-foreach ($required in 'BepInEx\core\BepInEx.dll', 'EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll') {
-    if (-not (Test-Path -LiteralPath (Join-Path $SptInstallPath $required) -PathType Leaf)) { throw "SPT install '$SptInstallPath' lacks $required." }
+foreach ($required in 'GameAssembly.dll', 'BepInEx\core\BepInEx.Unity.IL2CPP.dll') {
+    if (-not (Test-Path -LiteralPath (Join-Path $SptInstallPath $required) -PathType Leaf)) { throw "'$SptInstallPath' is not an SPT 5.0 install: it lacks $required." }
 }
+$useLocalRefsValue = if ($UseLocalRefs) { 'true' } else { 'false' }
+$buildProperties = "-p:SptInstallPath=$SptInstallPath", "-p:SptUseLocalRefs=$useLocalRefsValue"
 
 # --- git ----------------------------------------------------------------------------------------------
 $null = & git --version
@@ -87,10 +94,10 @@ $slnx = @(Get-ChildItem -LiteralPath $root -Filter '*.slnx' -File)
 if ($slnx.Count -ne 1) { throw "Expected exactly one .slnx in $root, found $($slnx.Count)." }
 $probe = @(Get-ChildItem -LiteralPath (Join-Path $root 'src') -Recurse -Filter '*.csproj' -File | Select-Object -First 1)
 if ($probe.Count -eq 0) { throw 'No project found under src/.' }
-$propertyJson = & dotnet msbuild $probe[0].FullName -nologo -getProperty:ModName -getProperty:Version -getProperty:SptLabel -getProperty:PluginGuid -getProperty:ServerModGuid -getProperty:HasClient -getProperty:HasServer "-p:SptInstallPath=$SptInstallPath"
+$propertyJson = & dotnet msbuild $probe[0].FullName -nologo -getProperty:ModName -getProperty:PluginName -getProperty:Version -getProperty:SptLabel -getProperty:PluginGuid -getProperty:ServerModGuid -getProperty:HasClient -getProperty:HasServer $buildProperties
 if ($LASTEXITCODE -ne 0) { throw 'Could not evaluate Directory.Build.props through MSBuild.' }
 $props = (($propertyJson -join "`n") | ConvertFrom-Json).Properties
-foreach ($property in 'ModName', 'Version', 'SptLabel', 'PluginGuid') {
+foreach ($property in 'ModName', 'PluginName', 'Version', 'SptLabel', 'PluginGuid') {
     if ([string]::IsNullOrWhiteSpace($props.$property)) { throw "MSBuild property $property is empty." }
 }
 $name = $props.ModName
@@ -99,11 +106,10 @@ if ($version -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') { throw "Version '
 $hasClient = $props.HasClient -eq 'true'
 $hasServer = $props.HasServer -eq 'true'
 if (-not $hasClient -and -not $hasServer) { throw 'Directory.Build.props sets neither HasClient nor HasServer.' }
-if ($hasServer -and -not (Test-Path -LiteralPath (Join-Path $SptInstallPath 'SPT_Runtime\SPTarkov.Server.Core.dll') -PathType Leaf)) {
-    throw "SPT install '$SptInstallPath' lacks SPT_Runtime\SPTarkov.Server.Core.dll."
-}
+# The server rejects mods with these names (ModValidator.ValidMod).
+if ($hasServer -and $props.PluginName -in 'bepinex', 'user', 'src', 'db') { throw "The SPT server rejects a mod named '$($props.PluginName)'." }
 
-$clientDll = Join-Path $root "src\$name\bin\$Configuration\netstandard2.1\$name.dll"
+$clientDll = Join-Path $root "src\$name\bin\$Configuration\net10.0\$name.dll"
 $serverDll = Join-Path $root "src\$name.Server\bin\$Configuration\net10.0\$name.Server.dll"
 $serverConfig = Join-Path $root "src\$name.Server\config.defaults.json"
 $patcherProject = Join-Path $root "src\$name.Patcher"
@@ -116,7 +122,7 @@ $gitHead = (& git -C $root rev-parse --verify -q HEAD 2>$null)
 if ($LASTEXITCODE -ne 0) { $gitHead = $null } else { $gitHead = ([string]$gitHead).Trim() }
 
 if (-not $SkipBuild) {
-    & dotnet build $slnx[0].FullName -c $Configuration "-p:SptInstallPath=$SptInstallPath" --nologo -v:minimal
+    & dotnet build $slnx[0].FullName -c $Configuration $buildProperties --nologo -v:minimal
     if ($LASTEXITCODE -ne 0) { throw 'dotnet build failed.' }
 }
 if ((Get-WorkingTreeHash $root) -ne $treeHash) { throw 'Working tree changed during the build; run again.' }
@@ -142,6 +148,9 @@ if ($hasServer) {
 if ($payload.Keys | Where-Object { $_ -like 'SPT_Runtime/user/mods/*/config.json' }) { throw 'config.json is user-owned and must not be shipped; ship config.defaults.json.' }
 foreach ($entry in $payload.Keys) {
     if ($entry -like '*.pdb') { throw "Release payloads never ship .pdb files: $entry" }
+    if ($entry -like 'SPT_Runtime/*' -and ($entry -match '\.(js|ts)$' -or $entry -like 'SPT_Runtime/user/mods/*/plugins/*')) {
+        throw "SPT 5.0 rejects a server mod with .js/.ts files or a plugins subfolder, and then loads no mod at all: $entry"
+    }
     if (-not (Test-Path -LiteralPath $payload[$entry] -PathType Leaf)) { throw "Missing payload source for ${entry}: $($payload[$entry])" }
 }
 
@@ -218,6 +227,13 @@ if ($Install) {
             try { $serverPath = $server.Path } catch { $serverPath = $null }
             if ([string]::IsNullOrWhiteSpace($serverPath)) { throw "An SPT.Server process (id $($server.Id)) is running and its path cannot be read; stop it before installing server parts, then start it again." }
             if ($serverPath.StartsWith($SptInstallPath + '\', [StringComparison]::OrdinalIgnoreCase)) { throw "SPT.Server from $SptInstallPath is running (id $($server.Id)); stop it before installing server parts, then start it again (the server loads mods only at start)." }
+        }
+        # Nothing is deleted here, so leftovers of an older version would still get every mod rejected.
+        $modFolder = Join-Path $SptInstallPath "SPT_Runtime\user\mods\$name"
+        if (Test-Path -LiteralPath $modFolder) {
+            $rejected = @(Get-ChildItem -LiteralPath $modFolder -Recurse -File | Where-Object { $_.Extension -in '.js', '.ts' } | ForEach-Object { $_.FullName })
+            if (Test-Path -LiteralPath (Join-Path $modFolder 'plugins') -PathType Container) { $rejected += Join-Path $modFolder 'plugins' }
+            if ($rejected.Count -gt 0) { throw "SPT 5.0 would reject $modFolder and then load no mod at all. Remove these first:`n$($rejected -join "`n")" }
         }
     }
 

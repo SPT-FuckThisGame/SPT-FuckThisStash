@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace FuckThisStash.Planning;
 
@@ -18,8 +19,7 @@ internal sealed class Assignment
     private readonly Dictionary<ItemSnapshot, ContainerState> _states = new();
     private readonly List<ContainerState> _order = new();
 
-    /// <summary>Per container, the templates its rules and at least one of its grids take.</summary>
-    private readonly Dictionary<ItemSnapshot, bool[]> _eligible = new();
+    private readonly ContainerTypes _types;
 
     /// <summary>Position of every item, by index. A movable item without a container is loose.</summary>
     private readonly Placement[] _placements;
@@ -28,14 +28,16 @@ internal sealed class Assignment
 
     /// <param name="movable">Items that may change their container. All others keep their cells.</param>
     /// <param name="containers">Managed containers that can take part.</param>
+    /// <param name="types">What those containers take.</param>
     /// <param name="stuck">Items that must stay in their current container although they break its rules.</param>
     /// <param name="start">What the containers hold at first.</param>
     /// <param name="contents">Positions by item index that <paramref name="start"/> refers to: the current ones, or those of an earlier plan.</param>
     /// <param name="fillOrder">Order in which items are offered to the containers.</param>
     internal Assignment(StashSnapshot stash, IReadOnlyCollection<ItemSnapshot> movable,
-        IReadOnlyCollection<ItemSnapshot> containers, ISet<ItemSnapshot> stuck, StartingPoint start, Placement[] contents, IComparer<ItemSnapshot> fillOrder)
+        IReadOnlyCollection<ItemSnapshot> containers, ContainerTypes types, ISet<ItemSnapshot> stuck, StartingPoint start, Placement[] contents, IComparer<ItemSnapshot> fillOrder)
     {
         _stash = stash;
+        _types = types;
         _placements = new Placement[stash.Items.Count];
         foreach (var item in stash.Items) _placements[item.Index] = item.Position;
         foreach (var item in movable) _placements[item.Index] = default;
@@ -83,17 +85,20 @@ internal sealed class Assignment
         }
     }
 
-    /// <summary>Moves stored items to containers with a higher priority as far as those have room.</summary>
+    /// <summary>Moves stored items to better containers as far as those have room, see <see cref="IsBetter"/>.</summary>
     /// <remarks>Needed because items that start inside a container are otherwise never compared with other containers.</remarks>
     private bool PromoteItems(ref int attempts)
     {
         var isPromoted = false;
-        foreach (var target in _order)
+        // The best ones first, as IsBetter ranks them. Of several equal containers the fullest one is full before the next gets anything.
+        var targets = _order.OrderByDescending(state => state.Settings.Priority).ThenByDescending(state => _types.SpecialtyOf(state.Container))
+            .ThenByDescending(IsNested).ThenByDescending(state => state.Container.StorageCells).ThenBy(state => state.FreeCells).ToArray();
+        foreach (var target in targets)
         {
             var candidates = new List<ItemSnapshot>();
             foreach (var state in _order)
             {
-                if (state.Settings.Priority >= target.Settings.Priority) continue;
+                if (!IsBetter(target, state)) continue;
                 candidates.AddRange(state.Items.FindAll(item => !state.Anchored.Contains(item) && Takes(target, item)));
             }
 
@@ -110,6 +115,35 @@ internal sealed class Assignment
         return isPromoted;
     }
 
+    /// <summary>
+    /// A higher priority is better. When it is equal, containers for special items are filled first,
+    /// those the game made for them before those the user limited to them. Then come containers
+    /// inside other containers, because room in the outer ones is more useful, then larger ones before smaller ones, and
+    /// finally the fuller one of two that are equal otherwise.
+    /// <see cref="PlanScore"/> compares plans in the same order.
+    /// </summary>
+    private bool IsBetter(ContainerState target, ContainerState current)
+    {
+        if (target.Settings.Priority != current.Settings.Priority) return target.Settings.Priority > current.Settings.Priority;
+        var specialty = _types.SpecialtyOf(target.Container);
+        var difference = specialty - _types.SpecialtyOf(current.Container);
+        if (difference != 0) return difference > 0;
+        // What lies in a wallet stays there, even if a larger case for valuables would take it, too. And one container may
+        // be limited to ammo, the other to anything found in raid.
+        if (specialty > 0 && (target.Settings.Fir != current.Settings.Fir || _types.AllowedCount(target.Container) > _types.AllowedCount(current.Container))) return false;
+        var isNested = IsNested(target);
+        if (isNested != IsNested(current)) return isNested;
+        if (target.Container.StorageCells != current.Container.StorageCells) return target.Container.StorageCells > current.Container.StorageCells;
+        return target.FreeCells < current.FreeCells;
+    }
+
+    /// <remarks>A managed container that is loose at the moment has no placement.</remarks>
+    private bool IsNested(ContainerState state)
+    {
+        var parent = _placements[state.Container.Index].Container;
+        return parent != null && parent != _stash.Root;
+    }
+
     #region Setup
 
     private void AddState(ItemSnapshot container)
@@ -117,35 +151,20 @@ internal sealed class Assignment
         var state = new ContainerState(container);
         _states.Add(container, state);
         _order.Add(state);
-        var eligible = new bool[_stash.Filters.Templates];
-        for (var template = 0; template < eligible.Length; template++)
-        {
-            if (!container.Settings.AllowedTemplates[template]) continue;
-            foreach (var grid in container.Grids) eligible[template] |= _stash.Filters.Accepts(grid.Filter, template);
-        }
-
-        _eligible.Add(container, eligible);
     }
 
-    /// <summary>Highest priority first; then the pickiest container, so that general storage is left for items nothing else takes.</summary>
+    /// <summary>
+    /// Order in which items are offered to the containers at first: highest priority, then the pickiest container by its
+    /// rules, so that general storage is left for items nothing else takes. That packs best; which of several suitable
+    /// containers is preferred in the end is up to <see cref="IsBetter"/>.
+    /// </summary>
     private int CompareStates(ContainerState x, ContainerState y)
     {
         var result = y.Settings.Priority.CompareTo(x.Settings.Priority);
-        if (result == 0) result = Count(_eligible[x.Container]).CompareTo(Count(_eligible[y.Container]));
+        if (result == 0) result = _types.AllowedCount(x.Container).CompareTo(_types.AllowedCount(y.Container));
         if (result == 0) result = (x.Settings.Fir == FirFilter.Any).CompareTo(y.Settings.Fir == FirFilter.Any);
         if (result == 0) result = y.Container.StorageCells.CompareTo(x.Container.StorageCells);
         return result != 0 ? result : string.CompareOrdinal(x.Container.Id, y.Container.Id);
-    }
-
-    private static int Count(bool[] flags)
-    {
-        var count = 0;
-        foreach (var flag in flags)
-        {
-            if (flag) count++;
-        }
-
-        return count;
     }
 
     private static void SeedFixedItems(ContainerState state, HashSet<ItemSnapshot> movable)
@@ -207,7 +226,7 @@ internal sealed class Assignment
 
     private bool Takes(ContainerState state, ItemSnapshot item)
     {
-        return _eligible[state.Container][item.Template] && state.Settings.Allows(item);
+        return _types.Allows(state.Container, item.Template) && state.Settings.Allows(item);
     }
 
     /// <summary>Checks everything that depends on where the container itself lies: loops, inherited exclusions and nested backpacks.</summary>

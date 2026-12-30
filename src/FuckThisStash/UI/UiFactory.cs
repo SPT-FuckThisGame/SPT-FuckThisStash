@@ -1,4 +1,5 @@
 using System;
+using Il2CppInterop.Runtime;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -10,7 +11,7 @@ internal static class UiFactory
 {
     internal static RectTransform CreateRect(string name, Transform parent)
     {
-        var gameObject = new GameObject(name, typeof(RectTransform)) { layer = parent.gameObject.layer };
+        var gameObject = new GameObject(name, Il2CppType.Of<RectTransform>()) { layer = parent.gameObject.layer };
         gameObject.transform.SetParent(parent, false);
         return (RectTransform)gameObject.transform;
     }
