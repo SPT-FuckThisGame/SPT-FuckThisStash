@@ -18,14 +18,14 @@ Containers you haven't enabled are never filled, emptied or rearranged. Nothing 
 | Button | Click | Right-click |
 |---|---|---|
 | Sort | Sorts this container | Sort by value, sort by weight, undo last run; in containers also manage container |
-| Organize (stash only) | Sorts the stash and all managed containers | Flatten guns, manage all cases, manage all backpacks and rigs, stop managing |
+| Organize (stash only) | Sorts the stash and all managed containers | Flatten guns, unload ammo, manage all cases, manage all backpacks and rigs, stop managing |
 | Unload (stash only) | Moves found-in-raid items from your character to managed containers and the stash | - |
 
 Organize and Unload are not shown in the trader screen.
 
 Sort and Organize merge partial stacks and fold weapons first. You can switch that off in the settings. Found-in-raid items are never merged with others.
 
-**Undo last run** in the menu of the sort button puts everything back where it was, as long as you haven't moved those items since. It covers Sort, Organize, Unload and Flatten. Merged stacks stay merged, and folded weapons stay folded.
+**Undo last run** in the menu of the sort button puts everything back where it was, as long as you haven't moved those items since. It covers Sort, Organize, Unload and Flatten. Merged stacks stay merged, folded weapons stay folded, and unloaded rounds stay unloaded.
 
 ## Unload
 
@@ -52,6 +52,20 @@ Most guns take two rows only because of the magazine and the pistol grip. Flatte
 The parts go to managed containers that take them, otherwise to free cells. A gun is only taken apart if that saves more cells than its loose parts take. A managed container for magazines and one for weapon parts help a lot.
 
 Pinned and locked guns stay as they are, and so do guns in containers you don't manage. A gun without its pistol grip can't be equipped until you put one back on; the game shows it in red. **Undo last run** puts the parts back, unless something else now lies in the way.
+
+## Unload ammo
+
+Right-click the Organize button and choose **Unload ammo** to empty every magazine, revolver and chamber in your stash. It shows how much is loaded and asks first. The rounds are merged into full stacks, then the stash is organized.
+
+Ammo packs are left alone by default. Turn on **Include ammo packs** in the settings to empty them as well; the empty packs are thrown away.
+
+What stays loaded:
+
+- **Pinned and locked items.** Pin a gun or magazine to keep it ready.
+- **Everything in containers you don't manage**, and everything you wear.
+- **Rounds without room.** They fill up stacks you already have; if the rest doesn't fit, it stays where it is and you get a message.
+
+**Undo last run** can't put rounds back.
 
 ## Container rules
 

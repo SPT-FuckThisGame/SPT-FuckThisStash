@@ -55,7 +55,7 @@ internal sealed class ProfileTests
     {
         var stash = ProfileFixture.Load(profile, (_, _) => null);
 
-        var moves = StashPlanner.PlanSort(stash, stash.Root, new SortSettings());
+        var moves = StashPlanner.PlanSort(stash, stash.Root, new SortSettings(), isStash: true);
 
         Assert.That(moves, Is.Not.Null);
         Assert.That(PlanValidator.FindProblem(stash, moves), Is.Null);

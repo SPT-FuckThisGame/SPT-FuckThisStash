@@ -82,8 +82,21 @@ internal sealed class BatchMoveOperation : AbstractOperation
                 _tpl = move.Item.TemplateId,
                 parentId = (MongoID)move.To.Container.ParentItem.Id,
                 slotId = move.To.Container.ID,
-                location = move.To is GridItemAddress address ? ItemDeserializer.SaveItemLocation(address.LocationInGrid) : null
+                location = SaveLocation(move)
             }).ToIl2CppList().Cast<Il2CppSystem.Collections.Generic.IEnumerable<FlatItem>>()
+        };
+    }
+
+    /// <returns>Cells in a grid, the index in a magazine or ammo pack, nothing in a slot.</returns>
+    private static UnparsedData SaveLocation(PlannedMove move)
+    {
+        return move.To switch
+        {
+            GridItemAddress address => ItemDeserializer.SaveItemLocation(address.LocationInGrid),
+
+            // Only happens when the old places are restored. The game refuses to load a magazine whose stacks aren't numbered without gaps.
+            StackSlotItemAddress { StackSlot: var stack } => ItemDeserializer.SaveItemLocation(stack.Items.TakeWhile(item => item.Id != move.Item.Id).Count()),
+            _ => null
         };
     }
 
@@ -196,10 +209,10 @@ internal sealed class BatchMoveOperation : AbstractOperation
         return parent.GetAllParentItems().LastOrDefault() ?? parent;
     }
 
-    /// <summary>The game does the same after every change to the parts of a gun.</summary>
+    /// <summary>The game does the same after every change to the parts of a gun and the rounds in it.</summary>
     private static void MarkGunAsChanged(ItemAddress address)
     {
-        if (address is not SlotItemAddress) return;
+        if (address is GridItemAddress) return;
         var holder = address.Container.ParentItem;
         var gun = holder as Weapon ?? holder.GetAllParentItems(onlyMerged: true).OfType<Weapon>().FirstOrDefault();
         if (gun != null) ItemManipulator.ChangeVersion(gun, simulate: false);

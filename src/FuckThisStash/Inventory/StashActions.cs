@@ -9,7 +9,7 @@ using FuckThisStash.Rules;
 
 namespace FuckThisStash.Inventory;
 
-/// <summary>The actions behind the buttons: sort, organize, unload, flatten, undo.</summary>
+/// <summary>The actions behind the buttons: sort, organize, unload, flatten, unload ammo, undo.</summary>
 internal static class StashActions
 {
     /// <summary>Opened packs free cells, which can make room to open more.</summary>
@@ -94,6 +94,40 @@ internal static class StashActions
         return RunAsync(() => FlattenAsync(controller, new[] { gun }, new UndoRecord()));
     }
 
+    /// <summary>What "Unload ammo" would empty right now.</summary>
+    internal static LoadedAmmo FindLoadedAmmo(InventoryController controller)
+    {
+        var items = ItemsInScope(controller.Inventory.Stash, RuleStore.For(controller.Profile.ProfileId));
+        return LoadedAmmo.Find(items.Where(item => item.PinLockState == EItemPinLockState.Free), Settings.UnloadAmmoPacks.Value);
+    }
+
+    /// <summary>
+    /// Empties magazines, chambers and, if set, ammo packs, merges the rounds, then sorts the stash and all managed
+    /// containers. Undo only covers the sorting, because merged stacks can't be told apart again.
+    /// </summary>
+    internal static Task UnloadAmmoAsync(InventoryController controller)
+    {
+        return RunAsync(async () =>
+        {
+            var found = FindLoadedAmmo(controller).Rounds;
+            if (!await TakeRoundsOutAsync(controller)) return;
+            await OrganizeAsync(controller, new UndoRecord());
+
+            var left = FindLoadedAmmo(controller).Rounds;
+            if (left > 0)
+            {
+                // Organize may have made room for the rest.
+                if (!await TakeRoundsOutAsync(controller)) return;
+                var rest = FindLoadedAmmo(controller).Rounds;
+                if (rest < left) await OrganizeAsync(controller, new UndoRecord());
+                left = rest;
+            }
+
+            if (left == 0) Inform($"Rounds unloaded: {found}.");
+            else Warn($"Rounds unloaded: {found - left} of {found}. There is no room for the others.");
+        });
+    }
+
     internal static Task UndoAsync(InventoryController controller)
     {
         return RunAsync(async () =>
@@ -148,6 +182,51 @@ internal static class StashActions
         Plugin.LogDebug($"Flatten: {plan.Choices.Count} of {guns.Count} guns, {plan.PartCount} parts, {plan.SavedCells} cells");
         if (!IsUsable(snapshot, plan.Moves) || !await ApplyLayoutAsync(controller, snapshot, plan.Moves, undo)) return false;
         Inform($"Guns flattened: {plan.Choices.Count}. Parts taken off: {plan.PartCount}. Cells saved: {plan.SavedCells}.");
+        return true;
+    }
+
+    /// <returns>False when the run has to stop. Rounds that stay because there is no room are no reason to.</returns>
+    private static async Task<bool> TakeRoundsOutAsync(InventoryController controller)
+    {
+        // A magazine with mixed rounds needs one pass per stack, because only the topmost one can be taken out.
+        var loaded = FindLoadedAmmo(controller);
+        while (loaded.Rounds > 0)
+        {
+            var before = loaded.Rounds;
+            if (!await TakeTopStacksOutAsync(controller, loaded)) return false;
+            loaded = FindLoadedAmmo(controller);
+            Plugin.LogDebug($"Unload ammo: {before - loaded.Rounds} rounds taken out, {loaded.Rounds} left");
+            if (loaded.Rounds == before) break;
+        }
+
+        return true;
+    }
+
+    /// <returns>False when the run has to stop.</returns>
+    private static async Task<bool> TakeTopStacksOutAsync(InventoryController controller, LoadedAmmo loaded)
+    {
+        var stash = controller.Inventory.Stash;
+        var rules = RuleStore.For(controller.Profile.ProfileId);
+        var partial = ItemsInScope(stash, rules).Where(item => item is Ammo && StackMerger.CanGrow(item)).ToLookup(StackMerger.KeyOf);
+
+        // Only as many stacks as necessary get a cell, the others are merged into them.
+        var needed = loaded.Next.GroupBy(StackMerger.KeyOf).SelectMany(group => group.OrderByDescending(item => item.StackObjectsCount)
+            .Take(StackCount.CountNew(group.First().StackMaxSize, partial[group.Key].Select(item => item.StackObjectsCount).ToArray(),
+                group.Select(item => item.StackObjectsCount)))).ToArray();
+        var snapshot = SnapshotBuilder.BuildAll(stash, RankOf, null, (container, templates) => Resolve(rules, container, templates), incoming: needed);
+        var moves = UnloadPlanner.Plan(snapshot.Stash, Settings.GetSortSettings());
+        if (!IsUsable(snapshot, moves)) return false;
+        if (moves.Count > 0 && !await SendAsync(controller, stash, snapshot.ToGameMoves(moves))) return false;
+
+        var placed = new HashSet<Item>(moves.Select(move => snapshot.ItemOf(move.Key)));
+        await StackMerger.FillAsync(controller, loaded.Next.Where(item => !placed.Contains(item)), partial.SelectMany(group => group).Concat(placed));
+        foreach (var holder in loaded.Holders)
+        {
+            // The game throws an emptied pack away as well.
+            if (holder is AmmoBox { Count: 0 }) await Transactions.TryRunAsync(controller, ItemManipulator.Discard(holder, controller, simulate: true));
+            else holder.RaiseRefreshEvent();
+        }
+
         return true;
     }
 
@@ -218,7 +297,7 @@ internal static class StashActions
     {
         var valueOf = await GetValueFunctionAsync(settings);
         var snapshot = SnapshotBuilder.BuildSingle(container, RankOf, valueOf);
-        var moves = StashPlanner.PlanSort(snapshot.Stash, snapshot.Stash.Root, settings);
+        var moves = StashPlanner.PlanSort(snapshot.Stash, snapshot.Stash.Root, settings, container is Stash);
         if (moves == null)
         {
             Warn("The items don't fit in any order. Make some room and try again.");

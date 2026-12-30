@@ -12,11 +12,16 @@ FuckThisStash.Inventory.ItemFolder.<OpenAsync>d__1.MoveNext | ItemManipulator.Fo
 FuckThisStash.Inventory.ItemFolder.<OpenAsync>d__1.MoveNext | OperationResult`1.op_Implicit [RuntimeInvoke] | runs once per folded or unfolded item after a click
 FuckThisStash.Inventory.LayoutApplier.Perform | ItemAddress.Add [RuntimeInvoke] | runs once per item after a click on Sort, Organize, Unload, Undo or Flatten
 FuckThisStash.Inventory.LayoutApplier.Perform | ItemAddress.Remove [RuntimeInvoke] | runs once per item after a click on Sort, Organize, Unload, Undo or Flatten
+FuckThisStash.Inventory.LoadedAmmo.Visit | ItemAddress.Remove [RuntimeInvoke] | runs once per chambered round after a click on Unload ammo
 FuckThisStash.Inventory.SnapshotBuilder.AddChildren | IEnumerator`1.get_Current [ValueInvoke] | runs once per item after a click on Sort, Organize, Unload, Undo or Flatten
 FuckThisStash.Inventory.SnapshotBuilder.CollectTemplates | KeyCollection.GetEnumerator [RuntimeInvoke] | runs once per item after a click on Sort, Organize, Unload, Undo or Flatten
 FuckThisStash.Inventory.SnapshotBuilder.SnapshotGrids | Grid.get_MaxItemsCount [RuntimeInvoke] | runs once per item after a click on Sort, Organize, Unload, Undo or Flatten
 FuckThisStash.Inventory.StackMerger.<MergeAsync>d__0.MoveNext | ItemManipulator.TransferOrMerge [RuntimeInvoke] | runs once per merged stack after a click on Sort or Organize
 FuckThisStash.Inventory.StackMerger.<MergeAsync>d__0.MoveNext | OperationResult`1.op_Implicit [RuntimeInvoke] | runs once per merged stack after a click on Sort or Organize
+FuckThisStash.Inventory.StackMerger.<FillAsync>d__1.MoveNext | ItemManipulator.TransferOrMerge [RuntimeInvoke] | runs once per merged stack after a click on Unload ammo
+FuckThisStash.Inventory.StackMerger.<FillAsync>d__1.MoveNext | OperationResult`1.op_Implicit [RuntimeInvoke] | runs once per merged stack after a click on Unload ammo
+FuckThisStash.Inventory.StashActions.<TakeTopStacksOutAsync>d__26.MoveNext | ItemManipulator.Discard [RuntimeInvoke] | runs once per emptied ammo pack after a click on Unload ammo
+FuckThisStash.Inventory.StashActions.<TakeTopStacksOutAsync>d__26.MoveNext | OperationResult`1.op_Implicit [RuntimeInvoke] | runs once per emptied ammo pack after a click on Unload ammo
 FuckThisStash.Inventory.TraderValues.ValueOf | ItemPrice.get_CurrencyId [FieldAccessor] | runs once per item after a click on Sort, Organize, Unload, Undo or Flatten
 FuckThisStash.Inventory.TraderValues.ValueOf | Nullable`1.get_Value [ValueInvoke] | runs once per item after a click on Sort, Organize, Unload, Undo or Flatten
 FuckThisStash.Inventory.TraderValues.ValueOf | Trader.GetUserItemPrice [RuntimeInvoke] | runs once per item after a click on Sort, Organize, Unload, Undo or Flatten

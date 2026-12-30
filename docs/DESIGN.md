@@ -16,7 +16,7 @@ Claims about the game are tagged **CONFIRMED** (read in decompiled 40743 code, S
 
 ## Non-goals
 
-- Stripping weapons, unpacking ammo boxes or loading magazines. These change items instead of moving them.
+- Loading magazines or stripping weapons beyond what [Flatten](#flatten) does.
 - Sorting equipped containers, or doing anything in raid.
 - Tags or a rule syntax.
 - A server component.
@@ -32,10 +32,11 @@ Claims about the game are tagged **CONFIRMED** (read in decompiled 40743 code, S
 | **Organize** | New button next to the stash sort button. Re-sorts the loose stash and all managed containers. Runs on click, without preview or confirmation. |
 | **Unload** | Moves everything found in raid from the character to managed containers and the stash, see [Unload](#unload). |
 | **Flatten guns / Flatten** | Takes parts off guns that make them higher than necessary, see [Flatten](#flatten). All guns from the menu of Organize, one gun from its own menu. |
-| **Undo last run** | Restores the positions before the last Sort, Organize, Unload or Flatten. Refuses without moving anything if something else lies in the way. Available until one of the moved items is moved again or the game closes. Packs opened by the run are folded again. Merged stacks stay merged and folded items stay folded. |
+| **Unload ammo** | Empties magazines, chambers and, if set, ammo packs, merges the rounds and organizes, see [Unload ammo](#unload-ammo). In the menu of Organize. |
+| **Undo last run** | Restores the positions before the last Sort, Organize, Unload or Flatten. Refuses without moving anything if something else lies in the way. Available until one of the moved items is moved again or the game closes. Packs opened by the run are folded again. Merged stacks stay merged, folded items stay folded and unloaded rounds stay unloaded. |
 | **Manage all cases / backpacks and rigs** | Two actions that enable every such container in the stash; those without rules get the default rule. Asks for confirmation. |
 
-The right-click menu of the sort button has the one-off sorts, undo and, for containers, the rules window. The menu of Organize has Flatten guns and the bulk actions. Unload has none. Trader screens get neither Organize nor Unload; the game hides its own sort button there too.
+The right-click menu of the sort button has the one-off sorts, undo and, for containers, the rules window. The menu of Organize has Flatten guns, Unload ammo and the bulk actions. Unload has none. Trader screens get neither Organize nor Unload; the game hides its own sort button there too.
 
 After a run, a short message shows the cells freed and the number of items that did not fit or still break a rule. If no container is managed, it says that only the loose stash was sorted.
 
@@ -54,7 +55,7 @@ Sort and Organize use the same order and placement as StashManagementHelper. The
 - Each criterion can be switched off or reversed, and the order of the criteria can be changed. Remaining ties go by item template, so identical items end up side by side.
 - The default type order is StashManagementHelper's: ammo, grenades, magazines, weapons, headgear and so on.
 - Each item goes to the topmost free spot, in whichever rotation gets it higher.
-- Options taken over: rotate items, keep the first N stash rows free, sort from the bottom up. The free rows are used if the items do not fit otherwise.
+- Options taken over: rotate items, keep the first N stash rows free, sort from the bottom up. The free rows are used if the items do not fit otherwise. They only exist in the stash, never in containers.
 
 If this order does not fit, the densest layout is used instead of failing.
 
@@ -149,7 +150,7 @@ Plans are compared in this order. A later point only decides when all earlier on
 9. Same item types kept together.
 10. Fewest moves.
 
-The current layout is always one of the candidates. If no plan beats it, positions inside containers stay as they are.
+The current distribution is always one of the candidates. If no plan beats it, every item stays in its container.
 
 ### Steps
 
@@ -159,7 +160,7 @@ The current layout is always one of the candidates. If no plan beats it, positio
 4. **Pool** the loose stash items and the contents of all managed containers. Stored items get no special treatment.
 5. **Assign.** Within a priority, containers that accept fewer item types, by their rules as well, are filled first, and FIR-restricted ones before unrestricted ones. That only decides where loose items start; step 6 applies the final order. Bulky items first, nested containers included; 1×1 items fill the gaps.
 6. **Improve** by swapping items between containers while the plan gets better, within a fixed number of attempts. The result therefore does not depend on the speed of the PC. Stored items then move to better containers as far as those have room, in the order of points 4 to 8 above. Finally, an item that only few containers take, such as a case, may swap places with items of a better container that is full.
-7. **Lay out** the stash and every changed container by the [sort order](#sort-order). If that does not fit, the densest layout is used.
+7. **Lay out** the stash and every managed container by the [sort order](#sort-order), also those whose contents stay the same. If that does not fit, the densest layout is used.
 8. **Validate, apply, report.**
 
 An item that no container can take goes to the loose stash. If there is no room there either, it stays where it is and is reported.
@@ -203,6 +204,16 @@ The game sizes a gun by its own cells plus, per side, the **largest** extent of 
 - The Organize menu shows the gain and asks, then folds, flattens and organizes, with one Undo for all of it. The gun's own menu flattens only that gun.
 - Pinned and locked guns, and guns in unmanaged containers, are left out. The gun's own menu also works in unmanaged containers.
 - There is no reassemble action. Parts may be gone, and the gun needs room to grow.
+
+## Unload ammo
+
+- Takes the rounds out of magazines, revolver cylinders and the chambers of guns and launchers, loose or on a gun. Ammo packs only if their setting is on, because an emptied pack is thrown away, as the game does it.
+- Covers the loose stash and managed containers. Pinned and locked items, unmanaged containers and what the character wears stay loaded, so all of these are ways to keep a loadout. Disposable launchers and the round in a jammed gun stay, too.
+- Rounds first fill up partial stacks. Of the others, only as many stacks as necessary get a cell, by the rules like in Unload, and the rest is merged into them (`StackCount`). The stash therefore never needs more room than the merged stacks take.
+- The game only gives away the topmost stack of a magazine (`StackSlot.Remove`, **CONFIRMED** in code), so a magazine with mixed rounds takes one pass per stack.
+- Without room, rounds stay where they are. After Organize the rest is tried once more; what is left then is reported.
+- The menu shows the numbers and asks, because Undo can't take rounds apart again.
+- **TESTED** in the 4.1 Editor, and **TESTED 5.0** with two loaded guns, an SVD magazine with two stacks, five more magazines and seven packs: 0.42 s without and 0.26 s with packs, no round lost, client and saved profile agreed. Also with a move that fails halfway: both sides kept the old state. Revolvers, pinned and locked items and a full stash were tested on 4.1 only.
 
 ## Applying a plan
 
@@ -309,6 +320,7 @@ Rules are keyed by the player's item ids, so the marker can't appear on trader, 
 
 - Sort criteria and options, see [Sort order](#sort-order).
 - Merge stacks, fold weapons, fold empty packs (all on).
+- Unload ammo includes ammo packs (off).
 - Marker visibility and opacity.
 - Free space counter: visibility, position, first number, color, nested containers.
 - Sort trader stock (off). StashManagementHelper has this option, so dropping it would be a regression.

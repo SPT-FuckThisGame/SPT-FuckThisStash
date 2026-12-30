@@ -17,6 +17,7 @@ This branch targets SPT 5.0 (IL2CPP); `main` targets SPT 4.1. Read `skill://tark
 - Walks up the parents of an item must stop at `OwnerItself`, otherwise they never end.
 - UIFixes replaces `GridSortPanel.Sort`, and HarmonyX runs both prefixes. That is why `SortPatch` targets `ButtonClickHandler`.
 - Anything drawn on item tiles must cover more than half of the tile in both directions, or the free space counter, ours and that of SPT-FreeSpace, moves or hides. Test with `tests/fixtures/LoadFreeSpace.cs`, run before `LoadPlugin.cs`.
+- Only the topmost stack of a magazine or ammo pack can be taken out, and `LoadedAmmo.Next` lists just those. Take the others in another pass.
 - Containers are unmanaged until the user enables them. Never enable one automatically.
 - Smart Stash Manager has no license. Don't copy from it.
 
@@ -25,6 +26,7 @@ This branch targets SPT 5.0 (IL2CPP); `main` targets SPT 4.1. Read `skill://tark
 There is no Editor for 5.0. Use the agent's own profile, never another one; the snippets check it. The user starts and closes the game.
 
 - `tests/live/BatchMoves.cs` tests the moves and Undo, also with an exception thrown halfway through. `tests/live/Ui.cs` tests menus, windows and tiles with the stash screen open. Both run through DevBridge (`$TARKOV_SPT5_TOOLS/DevBridge/scripts/Invoke-Bridge5.ps1`) in the main menu.
+- `tests/live/UnloadAmmo.cs` tests Unload ammo on the items `tests/live/add-loaded-items.py` adds. Run the script with game and server closed.
 - Compare with the server after every change: `scripts/Compare-StashDump.py`. The server writes a changed profile once per minute; wait for that first.
 - `tests/live/fill-stash.py --write` fills the stash of the test profile. Game and server have to be closed.
 - Never resend a snippet that moves items after a timeout.
