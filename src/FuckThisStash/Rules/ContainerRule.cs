@@ -8,6 +8,9 @@ internal sealed class ContainerRule
 {
     public bool Enabled { get; set; }
 
+    /// <summary>Treats the container like a pinned one while it is locked. Otherwise a locked container is left alone with everything in it.</summary>
+    public bool ManageWhenLocked { get; set; }
+
     public ContainerPriority Priority { get; set; } = ContainerPriority.Medium;
 
     public FirFilter Fir { get; set; }
@@ -46,7 +49,7 @@ internal sealed class ContainerRule
     {
         return new ContainerRule
         {
-            Enabled = Enabled, Priority = Priority, Fir = Fir, Containers = Containers, AllowByDefault = AllowByDefault,
+            Enabled = Enabled, ManageWhenLocked = ManageWhenLocked, Priority = Priority, Fir = Fir, Containers = Containers, AllowByDefault = AllowByDefault,
             Categories = new Dictionary<string, bool>(Categories), Items = new Dictionary<string, bool>(Items)
         };
     }

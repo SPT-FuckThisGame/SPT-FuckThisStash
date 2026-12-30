@@ -50,7 +50,7 @@ internal static class PlanValidator
             {
                 for (var container = parent; IsNested(stash, container); container = container.Position.Container)
                 {
-                    if (container.Pin == PinState.Locked) return $"{Name(item)} would be moved into or out of locked {Name(container)}";
+                    if (container.IsContentLocked) return $"{Name(item)} would be moved into or out of locked {Name(container)}";
                 }
             }
         }

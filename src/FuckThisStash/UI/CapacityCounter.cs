@@ -32,6 +32,7 @@ internal sealed class CapacityCounter : MonoBehaviour
     private CompoundItem _container;
     private CompoundItem _watched;
     private Capacity _capacity;
+    private bool _isInFlea;
     private bool _isCountDue;
     private float _nextLayout;
 
@@ -52,6 +53,7 @@ internal sealed class CapacityCounter : MonoBehaviour
         }
 
         counter._container = container;
+        counter._isInFlea = view.ItemContext is { ViewType: EItemViewType.Ragfair or EItemViewType.NewOffer };
         counter.Watch(counter.isActiveAndEnabled ? container : null);
         counter.Invalidate();
     }
@@ -90,7 +92,7 @@ internal sealed class CapacityCounter : MonoBehaviour
     {
         if (Time.unscaledTime < _nextLayout) return;
         _nextLayout = Time.unscaledTime + LayoutInterval;
-        var isShown = TileLayout.ShowsCounter && _container != null && _view.Item == _container && _view.IsSearched && !Containers.IsFolded(_container);
+        var isShown = TileLayout.ShowsCounter && _container != null && _view.Item == _container && _view.IsSearched && !Containers.IsFolded(_container) && IsWantedHere();
         if (isShown && _isCountDue) Count();
         // While the count is not up to date it stays due, so that it is made up for once the counter is shown again.
         _label.enabled = isShown && Place();
@@ -101,6 +103,12 @@ internal sealed class CapacityCounter : MonoBehaviour
         // The game hides all children of a tile whose item is not searched yet, and later only shows its own again.
         if (!_rect.gameObject.activeSelf) _rect.gameObject.SetActive(true);
         _rect.SetAsLastSibling();
+    }
+
+    private bool IsWantedHere()
+    {
+        if (_isInFlea) return Settings.ShowCapacityInFlea.Value;
+        return Settings.ShowCapacityOnCharacter.Value || !Containers.IsOnCharacter(_container);
     }
 
     private void Watch(CompoundItem container)

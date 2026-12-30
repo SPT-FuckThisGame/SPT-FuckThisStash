@@ -81,6 +81,17 @@ internal sealed class PlanValidatorTests
     }
 
     [Test]
+    public void ItemTakenFromAContainerManagedWhenLocked_IsValid()
+    {
+        var builder = new StashBuilder(6, 6);
+        var box = builder.Container("box", 1, 1, 3, 3, builder.Root, 0, 0, StashBuilder.Managed(whenLocked: true), PinState.Locked);
+        var moved = builder.Item("bolt", 1, 1, box, 0, 0);
+
+        Assert.That(Find(builder, (moved, At(builder.Root, 3, 3))), Is.Null);
+        AssertProblem(builder, "pinned or locked", (box, At(builder.Root, 4, 4)));
+    }
+
+    [Test]
     public void SwapOfTwoItems_IsValid()
     {
         var builder = new StashBuilder(4, 4);

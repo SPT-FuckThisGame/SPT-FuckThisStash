@@ -59,6 +59,9 @@ internal sealed class ItemSnapshot
 
     internal bool CanMove => Pin == PinState.Free && !HasLockedContent;
 
+    /// <summary>Whether everything inside has to stay as it is, at any depth.</summary>
+    internal bool IsContentLocked => Pin == PinState.Locked && Settings is not { ManageWhenLocked: true };
+
     internal int StorageCells
     {
         get

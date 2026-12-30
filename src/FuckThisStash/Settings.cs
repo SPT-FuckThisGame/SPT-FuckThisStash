@@ -43,6 +43,8 @@ internal static class Settings
     internal static ConfigEntry<bool> ShowMarker;
     internal static ConfigEntry<float> MarkerOpacity;
     internal static ConfigEntry<bool> ShowCapacity;
+    internal static ConfigEntry<bool> ShowCapacityOnCharacter;
+    internal static ConfigEntry<bool> ShowCapacityInFlea;
     internal static ConfigEntry<CounterPosition> CapacityPosition;
     internal static ConfigEntry<CapacityDisplay> CapacityDisplay;
     internal static ConfigEntry<bool> ColorCapacity;
@@ -101,6 +103,10 @@ internal static class Settings
 
         ShowCapacity = config.Bind("Capacity", "Show", true,
             Describe(CapacityCategory, "Show free space", 100, "Show on every container how full it is, including containers inside it. Has no effect while SPT-FreeSpace is installed, which shows the same."));
+        ShowCapacityOnCharacter = config.Bind("Capacity", "ShowOnCharacter", true,
+            Describe(CapacityCategory, "Show on character and in raid", 98, "Also show the number on what you wear and carry. When off, it is only shown on containers in the stash."));
+        ShowCapacityInFlea = config.Bind("Capacity", "ShowInFlea", true,
+            Describe(CapacityCategory, "Show on the flea market", 96, "Also show the number on offers and while you pick items for your own offer."));
         CapacityPosition = config.Bind("Capacity", "Position", CounterPosition.TopLeft,
             Describe(CapacityCategory, "Position", 90, "In a corner, the number moves down to stay clear of names and icons, and is hidden when there is no room. Under the cogwheel, it is always in the middle, also on containers without a cogwheel."));
         CapacityDisplay = config.Bind("Capacity", "Display", Tiles.CapacityDisplay.Used,

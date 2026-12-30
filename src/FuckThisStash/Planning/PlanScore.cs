@@ -5,9 +5,10 @@ namespace FuckThisStash.Planning;
 /// <summary>Quality of a layout. Members are compared in order; a later one only decides when all earlier ones are equal.</summary>
 internal readonly struct PlanScore : IComparable<PlanScore>
 {
-    internal PlanScore(int violatingCells, int looseCells, int looseBulkyItems, int priorityCells, int specialCells, int nestedCells, long storageWeight, long concentration, int splitTemplates)
+    internal PlanScore(int violatingCells, int setItems, int looseCells, int looseBulkyItems, int priorityCells, int specialCells, int nestedCells, long storageWeight, long concentration, int splitTemplates)
     {
         ViolatingCells = violatingCells;
+        SetItems = setItems;
         LooseCells = looseCells;
         LooseBulkyItems = looseBulkyItems;
         PriorityCells = priorityCells;
@@ -18,8 +19,11 @@ internal readonly struct PlanScore : IComparable<PlanScore>
         SplitTemplates = splitTemplates;
     }
 
-    /// <summary>Cells of items that break a rule of the container they are in. Fewer is better.</summary>
+    /// <summary>Cells of items that break a rule of the container they are in, and of surplus copies in a set. Fewer is better.</summary>
     internal int ViolatingCells { get; }
+
+    /// <summary>Different items in containers that hold one of each. More is better.</summary>
+    internal int SetItems { get; }
 
     /// <summary>Cells taken up in the stash itself. Fewer is better.</summary>
     internal int LooseCells { get; }
@@ -52,6 +56,7 @@ internal readonly struct PlanScore : IComparable<PlanScore>
     public int CompareTo(PlanScore other)
     {
         var result = other.ViolatingCells.CompareTo(ViolatingCells);
+        if (result == 0) result = SetItems.CompareTo(other.SetItems);
         if (result == 0) result = other.LooseCells.CompareTo(LooseCells);
         if (result == 0) result = other.LooseBulkyItems.CompareTo(LooseBulkyItems);
         if (result == 0) result = PriorityCells.CompareTo(other.PriorityCells);
@@ -65,6 +70,6 @@ internal readonly struct PlanScore : IComparable<PlanScore>
 
     public override string ToString()
     {
-        return $"violating {ViolatingCells}, loose {LooseCells}, bulky {LooseBulkyItems}, priority {PriorityCells}, special {SpecialCells}, nested {NestedCells}, size {StorageWeight}, concentration {Concentration}, split {SplitTemplates}";
+        return $"violating {ViolatingCells}, sets {SetItems}, loose {LooseCells}, bulky {LooseBulkyItems}, priority {PriorityCells}, special {SpecialCells}, nested {NestedCells}, size {StorageWeight}, concentration {Concentration}, split {SplitTemplates}";
     }
 }

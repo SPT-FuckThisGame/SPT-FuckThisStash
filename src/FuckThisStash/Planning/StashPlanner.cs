@@ -66,7 +66,8 @@ internal static class StashPlanner
             Moves = CollectMoves(stash, best),
             Before = before,
             After = bestScore,
-            Unresolved = stash.Items.Where(item => IsViolating(containers, item, best[item.Index].Container)).ToArray()
+            Unresolved = stash.Items.Where(item => IsViolating(containers, item, best[item.Index].Container))
+                .Concat(FindSets(stash, containers, item => best[item.Index].Container).SelectMany(FindSurplus)).ToArray()
         };
 
         bool TryImprove(Placement[] candidate)
@@ -82,14 +83,14 @@ internal static class StashPlanner
 
     #region Scope
 
-    /// <summary>Managed containers that can hold items and aren't inside a locked one.</summary>
+    /// <summary>Managed containers that can hold items and whose contents aren't locked.</summary>
     internal static HashSet<ItemSnapshot> FindManagedContainers(StashSnapshot stash)
     {
         var result = new HashSet<ItemSnapshot>();
         var locked = new HashSet<ItemSnapshot>();
         foreach (var item in stash.Items)
         {
-            if (item.Pin == PinState.Locked || locked.Contains(item.Position.Container))
+            if (item.IsContentLocked || locked.Contains(item.Position.Container))
             {
                 locked.Add(item);
                 continue;
@@ -252,7 +253,28 @@ internal static class StashPlanner
             places.Add((item.Template, container));
         }
 
-        return new PlanScore(violating, loose, bulky, priority, special, nested, storageWeight, usedCells.Values.Sum(used => used * used), places.Count);
+        var setItems = 0;
+        foreach (var copies in FindSets(stash, containers, containerOf))
+        {
+            setItems++;
+            violating += FindSurplus(copies).Sum(item => item.Cells);
+        }
+
+        return new PlanScore(violating, setItems, loose, bulky, priority, special, nested, storageWeight, usedCells.Values.Sum(used => used * used), places.Count);
+    }
+
+    /// <summary>The copies of every item in the containers that hold one of each, without those that break another rule.</summary>
+    private static IEnumerable<IGrouping<(ItemSnapshot Container, int Template), ItemSnapshot>> FindSets(StashSnapshot stash, HashSet<ItemSnapshot> containers,
+        Func<ItemSnapshot, ItemSnapshot> containerOf)
+    {
+        return stash.Items.Where(item => containers.Contains(containerOf(item)) && containerOf(item).Settings.OneOfEach && !containerOf(item).Settings.IsViolatedBy(item))
+            .GroupBy(item => (containerOf(item), item.Template));
+    }
+
+    /// <summary>The copies that should be elsewhere. Pinned and locked ones stay, so they are the ones to keep.</summary>
+    private static IEnumerable<ItemSnapshot> FindSurplus(IEnumerable<ItemSnapshot> copies)
+    {
+        return copies.OrderBy(item => item.CanMove).Skip(1).Where(item => item.CanMove);
     }
 
     private static bool IsViolating(HashSet<ItemSnapshot> containers, ItemSnapshot item, ItemSnapshot container)

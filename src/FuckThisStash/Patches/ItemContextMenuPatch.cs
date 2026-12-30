@@ -21,14 +21,15 @@ internal static class ItemContextMenuPatch
         {
             if (__result == null || itemContext.ViewType != EItemViewType.Inventory || ____itemController is not BackEndInventoryController controller) return;
             if (itemContext.Item is not CompoundItem item || !Containers.IsInside(item, controller.Inventory.Stash)) return;
+            var rules = RuleStore.For(controller.Profile.ProfileId);
             if (item is Weapon gun)
             {
-                if (GunFlattener.CanFlatten(gun)) __result.method_2(FlattenId, "Flatten", () => StashActions.FlattenAsync(controller, gun), Icons.Flatten);
+                if (GunFlattener.CanFlatten(gun, rules)) __result.method_2(FlattenId, "Flatten", () => StashActions.FlattenAsync(controller, gun), Icons.Flatten);
                 return;
             }
 
             if (!Containers.HasGrids(item)) return;
-            var rule = RuleStore.For(controller.Profile.ProfileId).FindEnabled(item.Id);
+            var rule = rules.FindEnabled(item.Id);
             __result.method_2(ManageId, rule == null ? "Manage container" : "Managed: " + rule.Priority, () => RuleWindow.Open(controller, item), Icons.Gear);
         }
         catch (Exception exception)

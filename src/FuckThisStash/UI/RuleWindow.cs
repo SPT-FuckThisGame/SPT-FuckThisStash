@@ -35,6 +35,7 @@ internal sealed class RuleWindow : UIInputNode
     private TextButton _ownedOnlyButton;
     private TextButton _pasteButton;
     private ChoiceRow<bool> _enabled;
+    private ChoiceRow<bool> _whenLocked;
     private ChoiceRow<ContainerPriority> _priority;
     private ChoiceRow<FirFilter> _fir;
     private ChoiceRow<NestedContainers> _nested;
@@ -107,6 +108,8 @@ internal sealed class RuleWindow : UIInputNode
     {
         var y = 54f;
         _enabled = AddChoice(parent, ref y, "Managed by Organize", new[] { (false, "No"), (true, "Yes") }, value => _editor.Rule.Enabled = value);
+        _whenLocked = AddChoice(parent, ref y, "Manage when locked, like a pinned one", new[] { (false, "No"), (true, "Yes") },
+            value => _editor.Rule.ManageWhenLocked = value);
         _priority = AddChoice(parent, ref y, "Priority: who gets an item that several accept",
             new[] { (ContainerPriority.Low, "Low"), (ContainerPriority.Medium, "Medium"), (ContainerPriority.High, "High") },
             value => _editor.Rule.Priority = value);
@@ -120,7 +123,7 @@ internal sealed class RuleWindow : UIInputNode
         help.enableWordWrapping = true;
         y += 78f;
 
-        _summary = UiFactory.AddLabel(UiFactory.CreateRect("Summary", parent, Margin, y, LeftWidth, 90), "", 14f, Palette.Text, TextAlignmentOptions.TopLeft);
+        _summary = UiFactory.AddLabel(UiFactory.CreateRect("Summary", parent, Margin, y, LeftWidth, 140), "", 14f, Palette.Text, TextAlignmentOptions.TopLeft);
         _summary.enableWordWrapping = true;
 
         const float half = (LeftWidth - 6) / 2;
@@ -191,8 +194,10 @@ internal sealed class RuleWindow : UIInputNode
     {
         var rule = _editor.Rule;
         _enabled.Show(rule.Enabled);
+        _whenLocked.Show(rule.ManageWhenLocked);
         _priority.Show(rule.Priority);
-        _fir.Show(rule.Fir);
+        // The streamer case always takes found-in-raid items only.
+        _fir.Show(Containers.HoldsOneOfEach(_container) ? FirFilter.OnlyFir : rule.Fir);
         _nested.Show(rule.Containers);
         _pasteButton.SetInteractable(_clipboard != null);
         _categories.Refresh();
@@ -204,6 +209,8 @@ internal sealed class RuleWindow : UIInputNode
         var total = 0;
         var used = 0;
         var mismatches = 0;
+        var isSet = Containers.HoldsOneOfEach(_container);
+        var present = new HashSet<string>();
         foreach (var grid in _container.Grids)
         {
             total += grid.GridWidth * grid.GridHeight;
@@ -211,19 +218,20 @@ internal sealed class RuleWindow : UIInputNode
             {
                 var size = item.CalculateCellSize();
                 used += size.X * size.Y;
-                if (!Fits(rule, item)) mismatches++;
+                if (!Fits(rule, item, isSet) || (isSet && !present.Add(item.StringTemplateId))) mismatches++;
             }
         }
 
-        _summary.text = $"{used} of {total} cells used." + (rule.Enabled && mismatches > 0
+        _summary.text = $"{used} of {total} cells used." + (isSet ? "\nTakes exactly one of each item for the quest Collector, found in raid only, before all other containers." : "") + (rule.Enabled && mismatches > 0
             ? $"\n<color=#{ColorUtility.ToHtmlStringRGB(Palette.Warning)}>{mismatches} items inside don't match these rules. Organize moves them elsewhere if there is room.</color>"
             : "");
     }
 
-    private static bool Fits(ContainerRule rule, Item item)
+    private static bool Fits(ContainerRule rule, Item item, bool isSet)
     {
-        if (Containers.HasGrids(item) && rule.Containers != NestedContainers.Allow) return rule.Containers == NestedContainers.Keep;
-        if (rule.Fir == FirFilter.OnlyFir && !item.SpawnedInSession || rule.Fir == FirFilter.OnlyNonFir && item.SpawnedInSession) return false;
+        if (!isSet && Containers.HasGrids(item) && rule.Containers != NestedContainers.Allow) return rule.Containers == NestedContainers.Keep;
+        var fir = isSet ? FirFilter.OnlyFir : rule.Fir;
+        if (fir == FirFilter.OnlyFir && !item.SpawnedInSession || fir == FirFilter.OnlyNonFir && item.SpawnedInSession) return false;
         return rule.Allows(item.StringTemplateId, ItemCategories.PathOf(item.StringTemplateId));
     }
 
@@ -253,7 +261,7 @@ internal sealed class RuleWindow : UIInputNode
 
     private void SaveForType()
     {
-        _store.Set(_stash.GetAllItems().Where(item => item.TemplateId == _container.TemplateId)
+        _store.Set(_stash.GetAllItems().Where(item => item.StringTemplateId == _container.StringTemplateId)
             .Select(item => new KeyValuePair<string, ContainerRule>(item.Id, _editor.Rule.Clone())));
         Close();
     }

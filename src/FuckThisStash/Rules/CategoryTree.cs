@@ -14,7 +14,8 @@ internal static class CategoryTree
 {
     /// <summary>All categories and items the container can hold.</summary>
     /// <remarks>
-    /// Leaves out items without a handbook entry. Those are parts such as armor inserts, which never lie in a grid on their own.
+    /// Leaves out items without a handbook entry or in a category without a name. Those are parts such as armor inserts,
+    /// which never lie in a grid on their own.
     /// </remarks>
     /// <param name="ownedCounts">Number of items in the stash by template.</param>
     internal static CategoryNode Build(CompoundItem container, IReadOnlyDictionary<string, int> ownedCounts)
@@ -46,6 +47,8 @@ internal static class CategoryTree
         CategoryNode CreateCategory(string id)
         {
             var name = id.Localized();
+            // The game leaves categories unnamed that only hold fixed parts and technical items.
+            if (string.IsNullOrWhiteSpace(name)) return null;
             var node = new CategoryNode(id, name, isItem: false) { SearchText = name };
             AddChildren(node, id);
             return node.Children.Count > 0 ? node : null;
